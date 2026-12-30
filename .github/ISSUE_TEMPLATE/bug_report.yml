@@ -1,0 +1,32 @@
+name: 使用问题与设备反馈
+description: 反馈启动、变声、耳返、说话人筛选或设备恢复问题
+title: "[反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: 请勿粘贴个人声纹、私人录音、令牌或未经检查的诊断文件。
+  - type: input
+    id: version
+    attributes:
+      label: 声渡版本和 Windows 版本
+      placeholder: 例如 1.0.0，Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: 显卡与音频线路
+      description: 显卡和驱动版本、麦克风、虚拟声卡、耳机、采样率。可省略设备序列号。
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤
+      description: 使用的音色、游戏或软件、耳返、降噪和只听我说的开关状态。
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 预期与实际结果
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+{
+  "source": "https://github.com/xiph/rnnoise/tree/v0.2",
+  "model_version": "0b50c45",
+  "compiler": "Zig 0.14.1",
+  "source_sha256": "e4a17eb1493b7551f9f7781d2acc67b8847d6ed7c4b64db0fd62c017021ae1ec",
+  "model_sha256": "4ac81c5c0884ec4bd5907026aaae16209b7b76cd9d7f71af582094a2f98f4b43",
+  "binary_sha256": "0edd76accb35cfaae083fc1dedc3c1869dce3eae1cd90f1501ce72aca31b1d17"
+}

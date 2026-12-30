@@ -1,0 +1,44 @@
+{
+  "data/models/0b26f0d3050200b28f36272c7e889c6ea98908eb3c7764346477ca81211856af.pth": [
+    "fahmifauzi/rvc-malaysian-voices",
+    "5ceac1c1dea37142f46cf7949a389e18a7ef4a96",
+    "suara_wanita_2.pth",
+    55226939,
+    "0b26f0d3050200b28f36272c7e889c6ea98908eb3c7764346477ca81211856af"
+  ],
+  "data/models/ff9290ae9a9674d234597f3b263d0ce7f09ba174544d41680fc7e71dcf4ad628.pth": [
+    "fahmifauzi/rvc-malaysian-voices",
+    "5ceac1c1dea37142f46cf7949a389e18a7ef4a96",
+    "suara_lelaki_2.pth",
+    55226939,
+    "ff9290ae9a9674d234597f3b263d0ce7f09ba174544d41680fc7e71dcf4ad628"
+  ],
+  "assets/hubert_base/config.json": [
+    "lj1995/VoiceConversionWebUI",
+    "e6d0c1a17da07c33557852f9dfa2bd44cc75737d",
+    "hubert_base/config.json",
+    1492,
+    "0346950779dfb7f9316fa74ed846e2b8a22a08eedfdc5387b73f327cb1a4a7cf"
+  ],
+  "assets/hubert_base/preprocessor_config.json": [
+    "lj1995/VoiceConversionWebUI",
+    "e6d0c1a17da07c33557852f9dfa2bd44cc75737d",
+    "hubert_base/preprocessor_config.json",
+    225,
+    "7c1976a680fb7acc757cd36fb08eef878fa36c70b4c9d2d595df9c608bbbbf0e"
+  ],
+  "assets/hubert_base/pytorch_model.bin": [
+    "lj1995/VoiceConversionWebUI",
+    "e6d0c1a17da07c33557852f9dfa2bd44cc75737d",
+    "hubert_base/pytorch_model.bin",
+    189206711,
+    "cc8c20f4b90a520757260197a3ff2505705a7adbd20ad9eeaa4e1a9b38442ef5"
+  ],
+  "assets/rmvpe/rmvpe.pt": [
+    "lj1995/VoiceConversionWebUI",
+    "e6d0c1a17da07c33557852f9dfa2bd44cc75737d",
+    "rmvpe.pt",
+    181184272,
+    "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193"
+  ]
+}

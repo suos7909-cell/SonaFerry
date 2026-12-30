@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "updated_on": "2026-12-30",
+  "direction": "Original graphite and lime desktop audio workspace, approved by the project owner",
+  "presentation": [
+    "studio.html",
+    "studio.css",
+    "studio.js"
+  ],
+  "identity": "SonaFerry wave between two banks, original SVG, PNG and Windows icon",
+  "voice_art": "Original geometric SVGs derived from local audition envelopes, keyed by stable model ID; see data/voice-metadata.json",
+  "icons": "Lucide ISC, license retained in data/ui/Lucide-LICENSE.txt",
+  "fonts": "Installed system fonts only",
+  "runtime": "Real offline Qt WebChannel snapshots; no demo catalogue or simulated audio state",
+  "replaced": [
+    "approved.css",
+    "approved.js",
+    "native.css",
+    "native.js"
+  ]
+}

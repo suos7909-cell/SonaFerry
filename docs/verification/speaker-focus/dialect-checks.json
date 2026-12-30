@@ -1,0 +1,1063 @@
+{
+  "data_sources": [
+    "https://huggingface.co/datasets/miaocongxin/KeSpeech",
+    "https://wen2cheng.github.io/",
+    "https://www.openslr.org/33/"
+  ],
+  "frame_ms": 10,
+  "mode": "continuous",
+  "threshold": 0.3,
+  "legacy_output_rechecked": 14,
+  "paired": {
+    "pairs": 14,
+    "segments": {
+      "standard": {
+        "active_frames": 5739,
+        "legacy": {
+          "reduced_frames": 869,
+          "reduced_pct": 15.14,
+          "events_80ms": 8,
+          "weak_after_filter": 995
+        },
+        "dual": {
+          "reduced_frames": 447,
+          "reduced_pct": 7.79,
+          "events_80ms": 4,
+          "weak_after_filter": 573
+        }
+      },
+      "dialect": {
+        "active_frames": 6295,
+        "legacy": {
+          "reduced_frames": 1062,
+          "reduced_pct": 16.87,
+          "events_80ms": 12,
+          "weak_after_filter": 1356
+        },
+        "dual": {
+          "reduced_frames": 444,
+          "reduced_pct": 7.05,
+          "events_80ms": 7,
+          "weak_after_filter": 699
+        }
+      },
+      "soft": {
+        "active_frames": 6295,
+        "legacy": {
+          "reduced_frames": 1184,
+          "reduced_pct": 18.81,
+          "events_80ms": 31,
+          "weak_after_filter": 1324
+        },
+        "dual": {
+          "reduced_frames": 250,
+          "reduced_pct": 3.97,
+          "events_80ms": 8,
+          "weak_after_filter": 644
+        }
+      }
+    }
+  },
+  "southwestern": {
+    "pairs": 3,
+    "segments": {
+      "standard": {
+        "active_frames": 1521,
+        "legacy": {
+          "reduced_frames": 93,
+          "reduced_pct": 6.11,
+          "events_80ms": 3,
+          "weak_after_filter": 88
+        },
+        "dual": {
+          "reduced_frames": 53,
+          "reduced_pct": 3.48,
+          "events_80ms": 2,
+          "weak_after_filter": 50
+        }
+      },
+      "dialect": {
+        "active_frames": 1408,
+        "legacy": {
+          "reduced_frames": 329,
+          "reduced_pct": 23.37,
+          "events_80ms": 4,
+          "weak_after_filter": 441
+        },
+        "dual": {
+          "reduced_frames": 203,
+          "reduced_pct": 14.42,
+          "events_80ms": 3,
+          "weak_after_filter": 338
+        }
+      },
+      "soft": {
+        "active_frames": 1408,
+        "legacy": {
+          "reduced_frames": 467,
+          "reduced_pct": 33.17,
+          "events_80ms": 10,
+          "weak_after_filter": 503
+        },
+        "dual": {
+          "reduced_frames": 147,
+          "reduced_pct": 10.44,
+          "events_80ms": 4,
+          "weak_after_filter": 288
+        }
+      }
+    }
+  },
+  "by_dialect": {
+    "Beijing": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 336,
+          "legacy": {
+            "reduced_frames": 1,
+            "reduced_pct": 0.3,
+            "events_80ms": 0,
+            "weak_after_filter": 3
+          },
+          "dual": {
+            "reduced_frames": 1,
+            "reduced_pct": 0.3,
+            "events_80ms": 0,
+            "weak_after_filter": 3
+          }
+        },
+        "dialect": {
+          "active_frames": 469,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 33
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 37
+          }
+        },
+        "soft": {
+          "active_frames": 469,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 11
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 22
+          }
+        }
+      }
+    },
+    "Ji-Lu": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 407,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 3
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 2
+          }
+        },
+        "dialect": {
+          "active_frames": 455,
+          "legacy": {
+            "reduced_frames": 70,
+            "reduced_pct": 15.38,
+            "events_80ms": 2,
+            "weak_after_filter": 112
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 5
+          }
+        },
+        "soft": {
+          "active_frames": 455,
+          "legacy": {
+            "reduced_frames": 190,
+            "reduced_pct": 41.76,
+            "events_80ms": 6,
+            "weak_after_filter": 195
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 1
+          }
+        }
+      }
+    },
+    "Jiang-Huai": {
+      "pairs": 2,
+      "segments": {
+        "standard": {
+          "active_frames": 748,
+          "legacy": {
+            "reduced_frames": 375,
+            "reduced_pct": 50.13,
+            "events_80ms": 2,
+            "weak_after_filter": 429
+          },
+          "dual": {
+            "reduced_frames": 31,
+            "reduced_pct": 4.14,
+            "events_80ms": 1,
+            "weak_after_filter": 78
+          }
+        },
+        "dialect": {
+          "active_frames": 587,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 27
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 27
+          }
+        },
+        "soft": {
+          "active_frames": 587,
+          "legacy": {
+            "reduced_frames": 35,
+            "reduced_pct": 5.96,
+            "events_80ms": 1,
+            "weak_after_filter": 35
+          },
+          "dual": {
+            "reduced_frames": 20,
+            "reduced_pct": 3.41,
+            "events_80ms": 1,
+            "weak_after_filter": 19
+          }
+        }
+      }
+    },
+    "Jiao-Liao": {
+      "pairs": 2,
+      "segments": {
+        "standard": {
+          "active_frames": 903,
+          "legacy": {
+            "reduced_frames": 374,
+            "reduced_pct": 41.42,
+            "events_80ms": 2,
+            "weak_after_filter": 409
+          },
+          "dual": {
+            "reduced_frames": 360,
+            "reduced_pct": 39.87,
+            "events_80ms": 1,
+            "weak_after_filter": 394
+          }
+        },
+        "dialect": {
+          "active_frames": 859,
+          "legacy": {
+            "reduced_frames": 4,
+            "reduced_pct": 0.47,
+            "events_80ms": 0,
+            "weak_after_filter": 7
+          },
+          "dual": {
+            "reduced_frames": 8,
+            "reduced_pct": 0.93,
+            "events_80ms": 0,
+            "weak_after_filter": 10
+          }
+        },
+        "soft": {
+          "active_frames": 859,
+          "legacy": {
+            "reduced_frames": 50,
+            "reduced_pct": 5.82,
+            "events_80ms": 1,
+            "weak_after_filter": 101
+          },
+          "dual": {
+            "reduced_frames": 23,
+            "reduced_pct": 2.68,
+            "events_80ms": 0,
+            "weak_after_filter": 75
+          }
+        }
+      }
+    },
+    "Lan-Yin": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 363,
+          "legacy": {
+            "reduced_frames": 24,
+            "reduced_pct": 6.61,
+            "events_80ms": 1,
+            "weak_after_filter": 22
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 19
+          }
+        },
+        "dialect": {
+          "active_frames": 555,
+          "legacy": {
+            "reduced_frames": 46,
+            "reduced_pct": 8.29,
+            "events_80ms": 1,
+            "weak_after_filter": 67
+          },
+          "dual": {
+            "reduced_frames": 46,
+            "reduced_pct": 8.29,
+            "events_80ms": 1,
+            "weak_after_filter": 65
+          }
+        },
+        "soft": {
+          "active_frames": 555,
+          "legacy": {
+            "reduced_frames": 113,
+            "reduced_pct": 20.36,
+            "events_80ms": 5,
+            "weak_after_filter": 141
+          },
+          "dual": {
+            "reduced_frames": 31,
+            "reduced_pct": 5.59,
+            "events_80ms": 1,
+            "weak_after_filter": 124
+          }
+        }
+      }
+    },
+    "Northeastern": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 441,
+          "legacy": {
+            "reduced_frames": 2,
+            "reduced_pct": 0.45,
+            "events_80ms": 0,
+            "weak_after_filter": 41
+          },
+          "dual": {
+            "reduced_frames": 2,
+            "reduced_pct": 0.45,
+            "events_80ms": 0,
+            "weak_after_filter": 27
+          }
+        },
+        "dialect": {
+          "active_frames": 368,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 10
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 10
+          }
+        },
+        "soft": {
+          "active_frames": 368,
+          "legacy": {
+            "reduced_frames": 43,
+            "reduced_pct": 11.68,
+            "events_80ms": 2,
+            "weak_after_filter": 46
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 2
+          }
+        }
+      }
+    },
+    "Southwestern": {
+      "pairs": 3,
+      "segments": {
+        "standard": {
+          "active_frames": 1521,
+          "legacy": {
+            "reduced_frames": 93,
+            "reduced_pct": 6.11,
+            "events_80ms": 3,
+            "weak_after_filter": 88
+          },
+          "dual": {
+            "reduced_frames": 53,
+            "reduced_pct": 3.48,
+            "events_80ms": 2,
+            "weak_after_filter": 50
+          }
+        },
+        "dialect": {
+          "active_frames": 1408,
+          "legacy": {
+            "reduced_frames": 329,
+            "reduced_pct": 23.37,
+            "events_80ms": 4,
+            "weak_after_filter": 441
+          },
+          "dual": {
+            "reduced_frames": 203,
+            "reduced_pct": 14.42,
+            "events_80ms": 3,
+            "weak_after_filter": 338
+          }
+        },
+        "soft": {
+          "active_frames": 1408,
+          "legacy": {
+            "reduced_frames": 467,
+            "reduced_pct": 33.17,
+            "events_80ms": 10,
+            "weak_after_filter": 503
+          },
+          "dual": {
+            "reduced_frames": 147,
+            "reduced_pct": 10.44,
+            "events_80ms": 4,
+            "weak_after_filter": 288
+          }
+        }
+      }
+    },
+    "Zhongyuan": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 368,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          }
+        },
+        "dialect": {
+          "active_frames": 758,
+          "legacy": {
+            "reduced_frames": 613,
+            "reduced_pct": 80.87,
+            "events_80ms": 5,
+            "weak_after_filter": 658
+          },
+          "dual": {
+            "reduced_frames": 187,
+            "reduced_pct": 24.67,
+            "events_80ms": 3,
+            "weak_after_filter": 206
+          }
+        },
+        "soft": {
+          "active_frames": 758,
+          "legacy": {
+            "reduced_frames": 286,
+            "reduced_pct": 37.73,
+            "events_80ms": 6,
+            "weak_after_filter": 283
+          },
+          "dual": {
+            "reduced_frames": 29,
+            "reduced_pct": 3.83,
+            "events_80ms": 2,
+            "weak_after_filter": 102
+          }
+        }
+      }
+    },
+    "qingdao": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 263,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          }
+        },
+        "dialect": {
+          "active_frames": 428,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          }
+        },
+        "soft": {
+          "active_frames": 428,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 9
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 9
+          }
+        }
+      }
+    },
+    "zhengzhou": {
+      "pairs": 1,
+      "segments": {
+        "standard": {
+          "active_frames": 389,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          }
+        },
+        "dialect": {
+          "active_frames": 408,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 1
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 1
+          }
+        },
+        "soft": {
+          "active_frames": 408,
+          "legacy": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 0
+          },
+          "dual": {
+            "reduced_frames": 0,
+            "reduced_pct": 0.0,
+            "events_80ms": 0,
+            "weak_after_filter": 2
+          }
+        }
+      }
+    }
+  },
+  "chengdu_dialect_only": {
+    "dialect": {
+      "active_frames": 322,
+      "reduced_frames": 0,
+      "events_80ms": 0
+    },
+    "soft": {
+      "active_frames": 322,
+      "reduced_frames": 1,
+      "events_80ms": 0
+    }
+  },
+  "transitions": {
+    "speakers": 14,
+    "other_speakers": 7,
+    "legacy": {
+      "switch": {
+        "active_frames": 8206,
+        "reduced_frames": 234,
+        "reduced_pct": 2.85
+      },
+      "mixed": {
+        "active_frames": 8206,
+        "reduced_frames": 96,
+        "reduced_pct": 1.17
+      },
+      "guest_db": {
+        "min": -37.38,
+        "median": -29.66,
+        "max": -12.99
+      },
+      "relative_improvement_db": {
+        "min": 2.34,
+        "median": 9.16,
+        "max": 17.97
+      },
+      "target_mix_gain_db": {
+        "min": -6.01,
+        "median": -2.21,
+        "max": 0.14
+      }
+    },
+    "dual": {
+      "switch": {
+        "active_frames": 8206,
+        "reduced_frames": 85,
+        "reduced_pct": 1.04
+      },
+      "mixed": {
+        "active_frames": 8206,
+        "reduced_frames": 0,
+        "reduced_pct": 0.0
+      },
+      "guest_db": {
+        "min": -35.82,
+        "median": -29.2,
+        "max": -16.26
+      },
+      "relative_improvement_db": {
+        "min": 1.97,
+        "median": 8.78,
+        "max": 17.97
+      },
+      "target_mix_gain_db": {
+        "min": -5.05,
+        "median": -2.88,
+        "max": 0.15
+      }
+    }
+  },
+  "offline_conversion": {
+    "rvc": {
+      "hop_ms": 200.0,
+      "total_blocks": 538,
+      "over_budget": 0,
+      "slowest_ms": 104.27,
+      "cases": [
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 200.0,
+          "blocks": 152,
+          "p95_ms": 98.03,
+          "max_ms": 104.27,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 22.8,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -27.97,
+              -24.67
+            ],
+            "dialect": [
+              -29.12,
+              -28.44,
+              -27.13
+            ],
+            "soft": [
+              -53.85,
+              -53.32,
+              -28.51
+            ],
+            "both": [
+              -27.4,
+              -28.52,
+              -29.97
+            ],
+            "guest": [
+              -32.29,
+              -53.3,
+              -51.39
+            ]
+          }
+        },
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 200.0,
+          "blocks": 123,
+          "p95_ms": 95.65,
+          "max_ms": 99.01,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 20.05,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -28.5,
+              -26.42
+            ],
+            "dialect": [
+              -29.12,
+              -29.97,
+              -25.53
+            ],
+            "soft": [
+              -53.85,
+              -54.37,
+              -29.97
+            ],
+            "both": [
+              -27.29,
+              -29.09,
+              -28.56
+            ],
+            "guest": [
+              -31.94,
+              -39.75,
+              -44.19
+            ]
+          }
+        },
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 200.0,
+          "blocks": 173,
+          "p95_ms": 96.94,
+          "max_ms": 100.19,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 10.25,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -28.07,
+              -27.82
+            ],
+            "dialect": [
+              -29.12,
+              -28.55,
+              -28.75
+            ],
+            "soft": [
+              -53.85,
+              -53.28,
+              -29.12
+            ],
+            "both": [
+              -27.51,
+              -28.26,
+              -29.01
+            ],
+            "guest": [
+              -32.72,
+              -40.57,
+              -39.13
+            ]
+          }
+        },
+        {
+          "source": "chengdu",
+          "readings": 1,
+          "hop_ms": 200.0,
+          "blocks": 90,
+          "p95_ms": 94.05,
+          "max_ms": 97.55,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 25.86,
+          "levels_dbfs": {
+            "dialect": [
+              -29.12,
+              -28.46,
+              -25.75
+            ],
+            "soft": [
+              -53.85,
+              -54.47,
+              -27.39
+            ],
+            "both": [
+              -27.27,
+              -28.77,
+              -25.44
+            ],
+            "guest": [
+              -31.85,
+              -55.58,
+              -50.59
+            ]
+          }
+        }
+      ]
+    },
+    "xvc": {
+      "hop_ms": 120,
+      "total_blocks": 888,
+      "over_budget": 0,
+      "slowest_ms": 99.47,
+      "cases": [
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 120,
+          "blocks": 252,
+          "p95_ms": 93.69,
+          "max_ms": 99.47,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 22.9,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -27.97,
+              -25.74
+            ],
+            "dialect": [
+              -29.12,
+              -28.44,
+              -26.44
+            ],
+            "soft": [
+              -53.85,
+              -53.27,
+              -31.49
+            ],
+            "both": [
+              -27.4,
+              -28.53,
+              -28.82
+            ],
+            "guest": [
+              -32.29,
+              -53.38,
+              -54.33
+            ]
+          }
+        },
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 120,
+          "blocks": 203,
+          "p95_ms": 91.44,
+          "max_ms": 94.85,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 18.65,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -28.51,
+              -24.92
+            ],
+            "dialect": [
+              -29.12,
+              -30.0,
+              -26.21
+            ],
+            "soft": [
+              -53.85,
+              -54.23,
+              -28.8
+            ],
+            "both": [
+              -27.29,
+              -28.97,
+              -26.48
+            ],
+            "guest": [
+              -31.94,
+              -41.47,
+              -47.79
+            ]
+          }
+        },
+        {
+          "source": "Southwestern",
+          "readings": 2,
+          "hop_ms": 120,
+          "blocks": 286,
+          "p95_ms": 88.44,
+          "max_ms": 95.95,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 9.94,
+          "levels_dbfs": {
+            "mandarin": [
+              -29.12,
+              -28.07,
+              -26.57
+            ],
+            "dialect": [
+              -29.12,
+              -28.56,
+              -27.5
+            ],
+            "soft": [
+              -53.85,
+              -53.51,
+              -34.63
+            ],
+            "both": [
+              -27.51,
+              -28.32,
+              -27.61
+            ],
+            "guest": [
+              -32.72,
+              -35.25,
+              -41.19
+            ]
+          }
+        },
+        {
+          "source": "chengdu",
+          "readings": 1,
+          "hop_ms": 120,
+          "blocks": 147,
+          "p95_ms": 92.48,
+          "max_ms": 95.72,
+          "over_budget": 0,
+          "overlap_projection_improvement_db": 25.43,
+          "levels_dbfs": {
+            "dialect": [
+              -29.12,
+              -28.75,
+              -24.52
+            ],
+            "soft": [
+              -53.85,
+              -54.63,
+              -24.63
+            ],
+            "both": [
+              -27.27,
+              -28.63,
+              -25.54
+            ],
+            "guest": [
+              -31.85,
+              -55.48,
+              -55.19
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "ui": [
+    {
+      "engine": "library",
+      "phases": [
+        "ear_on_continuous",
+        "live_strict",
+        "live_continuous",
+        "ear_off_engine_running",
+        "stop_ack_before_capture",
+        "cancel_old_profile_preserved",
+        "dialect_added_original_unchanged",
+        "two_readings_live",
+        "stopped",
+        "delete_dialect_only"
+      ],
+      "result": "PASS",
+      "default_devices_unchanged": true
+    },
+    {
+      "engine": "natural",
+      "phases": [
+        "ear_on_continuous",
+        "live_strict",
+        "live_continuous",
+        "ear_off_engine_running",
+        "stop_ack_before_capture",
+        "cancel_old_profile_preserved",
+        "dialect_added_original_unchanged",
+        "two_readings_live",
+        "stopped",
+        "delete_dialect_only"
+      ],
+      "result": "PASS",
+      "default_devices_unchanged": true
+    }
+  ],
+  "automated_tests": {
+    "run": 431,
+    "status": "OK"
+  },
+  "strict": {
+    "standard": {
+      "active_frames": 5739,
+      "reduced_frames": 2204,
+      "fully_reduced_cases": 1
+    },
+    "dialect": {
+      "active_frames": 6295,
+      "reduced_frames": 1731,
+      "fully_reduced_cases": 0
+    },
+    "soft": {
+      "active_frames": 6295,
+      "reduced_frames": 3691,
+      "fully_reduced_cases": 0
+    },
+    "other": {
+      "active_frames": 4032,
+      "reduced_frames": 4032,
+      "fully_reduced_cases": 14
+    },
+    "second_guest": {
+      "active_frames": 5082,
+      "reduced_frames": 5082,
+      "fully_reduced_cases": 14
+    },
+    "unrelated_dialects": {
+      "cases": 14,
+      "active_frames": 4409,
+      "not_reduced_frames": 0
+    },
+    "southwestern_example_120ms": [
+      506,
+      314
+    ]
+  }
+}

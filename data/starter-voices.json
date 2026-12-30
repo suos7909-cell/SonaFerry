@@ -1,0 +1,42 @@
+{
+  "models": [
+    {
+      "id": "rvc_0b26f0d3050200b28f36",
+      "name": "Bunga",
+      "subtitle": "公开示例 · 女声",
+      "gender": "female",
+      "category": "女声",
+      "color": "#D8F36A",
+      "symbol": "B",
+      "description": "RVC v2 · 马来语训练素材，跨语言表现因人而异。",
+      "sha256": "0b26f0d3050200b28f36272c7e889c6ea98908eb3c7764346477ca81211856af",
+      "size_bytes": 55226939,
+      "filename": "0b26f0d3050200b28f36272c7e889c6ea98908eb3c7764346477ca81211856af.pth",
+      "version": "v2",
+      "sample_rate": 40000,
+      "rights": "MIT · 见上游模型卡",
+      "aliases": [
+        "suara_wanita_2.pth"
+      ]
+    },
+    {
+      "id": "rvc_ff9290ae9a9674d23459",
+      "name": "Ariff",
+      "subtitle": "公开示例 · 男声",
+      "gender": "male",
+      "category": "男声",
+      "color": "#8ad5c7",
+      "symbol": "A",
+      "description": "RVC v2 · 马来语训练素材，跨语言表现因人而异。",
+      "sha256": "ff9290ae9a9674d234597f3b263d0ce7f09ba174544d41680fc7e71dcf4ad628",
+      "size_bytes": 55226939,
+      "filename": "ff9290ae9a9674d234597f3b263d0ce7f09ba174544d41680fc7e71dcf4ad628.pth",
+      "version": "v2",
+      "sample_rate": 40000,
+      "rights": "MIT · 见上游模型卡",
+      "aliases": [
+        "suara_lelaki_2.pth"
+      ]
+    }
+  ]
+}

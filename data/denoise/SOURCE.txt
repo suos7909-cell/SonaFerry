@@ -1,0 +1,6 @@
+Upstream: https://github.com/Xiaobin-Rong/gtcrn
+Commit: 502ebfab64da7c4a9af78dcb9c6ceef1ebb01c73
+File: stream/onnx_models/gtcrn_simple.onnx
+SHA-256: b4718df6228e7bdf1a8a435cf98f838636eb2fd331acabf86ba87c5192ebcb87
+License: MIT; keep GTCRN-MIT.txt with distributed copies.
+Model trained on DNS3. Generic speech enhancement, not speaker identity separation.

@@ -1,0 +1,17 @@
+# Windows / Python 3.12 / RTX 4070-class and newer NVIDIA workstations.
+# Install alongside requirements.txt in the repository .venv.
+# Official CUDA 13 wheels; TorchAudio 2.11 stable ABI supports Torch >=2.11.
+# https://docs.pytorch.org/audio/stable/installation.html
+--extra-index-url https://download.pytorch.org/whl/cu130
+torch==2.13.0+cu130
+torchaudio==2.11.0+cu130
+
+# Source inference dependencies present in the tested workstation environment.
+numpy==2.5.5
+scipy==1.18.1
+sounddevice==0.5.6
+soundfile==0.14.0
+soxr==1.2.0
+librosa==1.0.1
+transformers==5.27.1
+faiss-cpu==1.16.1

@@ -1,0 +1,37 @@
+{
+  "schema": "voxmod-offline-compat-resources-v1",
+  "bundle_id": "unified-offline-0635",
+  "archive_sha256": "0e90e37ae218fded259cd6b3dcc6269da6306d71bc0016d14234cbe6a8d856cc",
+  "files": [
+    {
+      "path": "assets/hubert_base/config.json",
+      "bytes": 1492,
+      "sha256": "0346950779dfb7f9316fa74ed846e2b8a22a08eedfdc5387b73f327cb1a4a7cf"
+    },
+    {
+      "path": "assets/hubert_base/preprocessor_config.json",
+      "bytes": 225,
+      "sha256": "7c1976a680fb7acc757cd36fb08eef878fa36c70b4c9d2d595df9c608bbbbf0e"
+    },
+    {
+      "path": "assets/hubert_base/pytorch_model.bin",
+      "bytes": 189206711,
+      "sha256": "cc8c20f4b90a520757260197a3ff2505705a7adbd20ad9eeaa4e1a9b38442ef5"
+    },
+    {
+      "path": "assets/rmvpe/rmvpe.pt",
+      "bytes": 181184272,
+      "sha256": "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193"
+    },
+    {
+      "path": "_internal/data/models/76179ab61bf1822f5dbaa111d5512281b3adc10c9e910b5b0de5a7319a847b53.pth",
+      "bytes": 55223738,
+      "sha256": "76179ab61bf1822f5dbaa111d5512281b3adc10c9e910b5b0de5a7319a847b53"
+    },
+    {
+      "path": "_internal/data/models/1e06a35d8669464f72e43e3d5e1b5ec97c6289fd1adbeaa8dd5b79540d061589.pth",
+      "bytes": 55217797,
+      "sha256": "1e06a35d8669464f72e43e3d5e1b5ec97c6289fd1adbeaa8dd5b79540d061589"
+    }
+  ]
+}

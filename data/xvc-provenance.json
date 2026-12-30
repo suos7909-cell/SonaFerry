@@ -1,0 +1,440 @@
+{
+  "schema": "voxmod.xvc.provenance.v1",
+  "text_normalization": "utf8-crlf-to-lf",
+  "source_repository": "https://github.com/Jerrister/X-VC",
+  "source_revision": "b11679abce9ab381263dafdf18c3478b9e8e8e70",
+  "model_repository": "https://huggingface.co/chenxie95/X-VC",
+  "model_revision": "9e54747d8c4d1ef544b903e2300a4ba040dcc126",
+  "tokenizer_repository": "https://huggingface.co/zai-org/glm-4-voice-tokenizer",
+  "tokenizer_revision": "a5f2404e63c84e92f5238908e1706316324ebafa",
+  "speaker_repository": "https://modelscope.cn/models/iic/speech_eres2net_sv_en_voxceleb_16k",
+  "speaker_revision": "fc341bb386377fe12a6ef8f1a67deeceb3f24483",
+  "files": [
+    {
+      "scope": "source",
+      "path": "bins/batch_infer_seedtts_offline.py",
+      "bytes": 2691,
+      "sha256": "ed30d350559fe57439fa820269d479f6ac0880e36b0e19f2bed2fbe247278bc2"
+    },
+    {
+      "scope": "source",
+      "path": "bins/batch_infer_seedtts_stream.py",
+      "bytes": 3687,
+      "sha256": "834e14ea4ebe8c691a453c1d19e1a4c68e564b585317206cc1b36b1fffc532d5"
+    },
+    {
+      "scope": "source",
+      "path": "bins/infer_single.py",
+      "bytes": 2940,
+      "sha256": "6ff48bfd143d282e73a5e09a96de8de31725f519d2f6fb9c9f804f6955c2fa21"
+    },
+    {
+      "scope": "source",
+      "path": "bins/infer_utils.py",
+      "bytes": 7364,
+      "sha256": "f2fb77f226e4c5d106089a382a14cf38b1b99aebe45b4acd82b9aa48dd76eb77"
+    },
+    {
+      "scope": "source",
+      "path": "bins/train.py",
+      "bytes": 4389,
+      "sha256": "c72f1029e6243c8baf29460968ce7ff84c2cd8ee8db7b7b64ec54f4f58b0a897"
+    },
+    {
+      "scope": "source",
+      "path": "configs/xvc.yaml",
+      "bytes": 7336,
+      "sha256": "85b2c699dd483e7f5a34058c5ecd4fd666a02a18d45cbc776de47d7626e0fd94"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/base_dataloader.py",
+      "bytes": 6028,
+      "sha256": "9142c51ac197a35f2bb5579e68208b4caea59e491b3e62ba90712d9852aa6bbf"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/base_datapipes.py",
+      "bytes": 15336,
+      "sha256": "9e16a57bdfa925b091a07eac301bc7210bc1fa70c419ef381de2d822aee8229c"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/base_trainer.py",
+      "bytes": 10522,
+      "sha256": "1d2f57a9855a77b5a424a56918ffdb2d52b7a38ee592bc8158f41ee270354490"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/fsq/finite_scalar_quantization.py",
+      "bytes": 7353,
+      "sha256": "9d7c9a0b219edc58a5201f7ccd79cfe83c1acff2160fb347d41c55726ed1cc3c"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/fsq/residual_fsq.py",
+      "bytes": 10219,
+      "sha256": "0d5014aec2d3082da53317f5b5cd5b6bdc54f7d803a2c87025cb94fd3a6a1bed"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/loss/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/loss/reconstruct.py",
+      "bytes": 9884,
+      "sha256": "781672165af7b475f25e85dcca9ee6a98236a62215e69478b4e18e285d379559"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/loss/ssim.py",
+      "bytes": 2260,
+      "sha256": "bdb303df07bf26703dd88f2dcc06cd47e6549a271fd09358c8bac7c2dd15d3a9"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac.py",
+      "bytes": 11085,
+      "sha256": "5630de3a7241374313cca525ed960d7b36ccd909e592594ddff422a03809a098"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac_utils/__init__.py",
+      "bytes": 63,
+      "sha256": "9c3815860820bc1ef0e10c71140c90634b9eeef2bbf2a00445763ed4552c149a"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac_utils/base.py",
+      "bytes": 9384,
+      "sha256": "2361726838faae352f1265d514e3e2f8d978a2b278dcf66bb5799dfbd2ba7b83"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac_utils/layers.py",
+      "bytes": 826,
+      "sha256": "177548e65100fef931c1274b0f783fc68c1d66a256911a2b139d5d293e81d753"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac_utils/loss.py",
+      "bytes": 12042,
+      "sha256": "47900c21076f850bf07fa9aa8b8a66b53613801d9ca3861867c35b3a6c8b3e70"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/dac_utils/quantize.py",
+      "bytes": 9044,
+      "sha256": "696256b437cbea9122d1dbacf35323fe7d319bdb32b9f439b4a2fa9a163ae3f3"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/ecapa_tdnn.py",
+      "bytes": 9158,
+      "sha256": "4bf32a0794952b7f3f7d4081b7f492a6d3b2373da08a12b6475e21052a24bff2"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/fsq_encoder.py",
+      "bytes": 2885,
+      "sha256": "a2d3ca901b1456b5c9e1bef36e7739f26db30d861ea341fa1bdc63b9a7b0b166"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/perceiver_encoder.py",
+      "bytes": 9701,
+      "sha256": "80cf0692d1a5fc506acbb7fd0ac52e32089d06a9cbfe7e9739d1e3757e940970"
+    },
+    {
+      "scope": "source",
+      "path": "models/base/modules/pooling_layers.py",
+      "bytes": 10322,
+      "sha256": "d39715e36c9c7625f9ed6495fa32ad5c6ff35682ecf07df936a6e5161dcdd3a8"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/base/base_codec_trainer.py",
+      "bytes": 10994,
+      "sha256": "7d52f6907d048b1fba6961e6104f73b5978668a279592f17f803abe2fe3ef4a7"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/base/quantizer/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/base/quantizer/distrib.py",
+      "bytes": 4076,
+      "sha256": "f03c1379a3a5b2aac1f96e86cf23cd0635096e8a7ac1bcd6f295667cc956cb1b"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/base/quantizer/factorized_vector_quantize.py",
+      "bytes": 10495,
+      "sha256": "4393ff6d92c57e5c9172c47d46747e983d0d23054eb9e5a8243c640214bfad0f"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/base/quantizer/quantizer_gumbel.py",
+      "bytes": 15838,
+      "sha256": "51d3708dd306df1cab20f068fe03622e512dbca28c9bcbfbeb8fc3a1be6fa459"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/blocks/layers.py",
+      "bytes": 1444,
+      "sha256": "87cca6a521d9fff0ab3744e142f7dcc0fbbad1e6c5b181319aeeed34f6d2f7ce"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/blocks/loss.py",
+      "bytes": 2018,
+      "sha256": "bb50bd30d37622e7717052f6eda63f58d55053384ff32a87f0837aa75ae7acdb"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/dataloader.py",
+      "bytes": 12894,
+      "sha256": "9009936a417ee4ae9f59cb4c592f54cb8c38f3ff8878950ef083c03ae1e89862"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/model.py",
+      "bytes": 19876,
+      "sha256": "aded9c392e9f8624d73656c1b20db367244ce89c173051ed65801b2510970dee"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/acoustic_converter.py",
+      "bytes": 20060,
+      "sha256": "5e3338203da0205b44325486f0381b090247646c51d5dfe56ddaf95cc299e77e"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/acoustic_encoder.py",
+      "bytes": 2881,
+      "sha256": "9d24d2d3333f3c66bdfc8071e7c4f37f5469766646bd24dc4a57219ed1865c67"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/decoder.py",
+      "bytes": 2988,
+      "sha256": "d05e248e184dedc60c2a1ca2fca94dc31bd88d19946f26bf89792e13c69a6856"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/mel_extractor.py",
+      "bytes": 2366,
+      "sha256": "aab96a79231fd3e41ce113f5d0aa876cd096dd338f4032fb0a6dd1980e453437"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/sampler.py",
+      "bytes": 3061,
+      "sha256": "eb917651ddcba29b7a9df9ba2eed11738cbf99feb0d02cd901f826f02b74a1da"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/semantic_encoder.py",
+      "bytes": 79369,
+      "sha256": "c9f737d84e28d4d5c0d28a2d69f19c3e57f5e1635b7467419db9a4b2d9c70b51"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/speaker_encoder.py",
+      "bytes": 2543,
+      "sha256": "0ccb6b0d783edbf6966450f21a0271daca9b4b31909b44c09c2099ec949ac33d"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/speaker_predictor.py",
+      "bytes": 1895,
+      "sha256": "89cb1db3173948cf108645b9ad19fdc264c61ba152f6f1b992734f16ccc0e63d"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/utils/ERes2Net.py",
+      "bytes": 9292,
+      "sha256": "e297406e211400a58922448bb4dda536dc37d2ebbaf87002c14b4fa50568a3fc"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/utils/fbank.py",
+      "bytes": 834,
+      "sha256": "4d2c943eb9fa68e55d6ea1aa7aa266f679aa07153492b159ab012034c50a850d"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/utils/fusion.py",
+      "bytes": 948,
+      "sha256": "b76cfbf8adb99336f10ea43953e90228bda85a56de97cda122d9c436a4c94c53"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/utils/pooling_layers.py",
+      "bytes": 3777,
+      "sha256": "46c6b480ffdd284af90da90ac1bbf9a0e00bd46229e567c0828d7ebe0e178a0a"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocoder/msstft_discriminator.py",
+      "bytes": 8386,
+      "sha256": "e643977261eacab9b8cf77436bf1c808429e5a9c8f34f60de88d516bdab6a769"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocoder/stft_utils.py",
+      "bytes": 8081,
+      "sha256": "5577771daae83a9ffc6df3f1a3ce7f3f9c2543562c8ca3f5aff740ee2b515682"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocoder/vocos_decoder.py",
+      "bytes": 7264,
+      "sha256": "2e8db389797d62babd05262542a8c6a014c28af6398aca7dc22a8ad2d7cdb4de"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocoder/wave_discriminator.py",
+      "bytes": 8186,
+      "sha256": "a1293f0a8d4c68e2d01ad62920bae4e1a9a8403c7a28feb0246bd2fd995eac96"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocoder/wave_generator.py",
+      "bytes": 2450,
+      "sha256": "8fd90f6b7769955b7ab850c8db985999896b03ccdade8fb1ef652eb9bcc8aea6"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/modules/vocos.py",
+      "bytes": 20178,
+      "sha256": "5b2475571c0a13eae3ff2b53c3a6d8f13ba9ecf9df06168e8b3125369094a47a"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/third_party/hf_whisper/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/third_party/hf_whisper/configuration_whisper.py",
+      "bytes": 1725,
+      "sha256": "edfaddabc51cf7a0c65ee337784bef774dfc531d5b8a4686cfd05c90cc2d87e3"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/third_party/hf_whisper/generation_whisper.py",
+      "bytes": 94054,
+      "sha256": "b672eaee9b1048fad5c891dbca2a771f6f8a197f7b52c835b3d75b4e3950cdd7"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/third_party/hf_whisper/modeling_whisper.py",
+      "bytes": 126930,
+      "sha256": "952de28d8c020f7d1ee7c7c0154ffccf0b36ec01d3c4b5e05dfafe1b2028fb59"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/trainer.py",
+      "bytes": 5123,
+      "sha256": "71b0bf085ad51b4ede0cd4fbfff3f10fcf9107fa7601a3ebdb456858c841a515"
+    },
+    {
+      "scope": "source",
+      "path": "models/codec/sac/utils.py",
+      "bytes": 1211,
+      "sha256": "2cadf52f1a3a8b29d26d2ff7d1a02f672d6d39c9fe1b8abaf8f467f5b47eb94c"
+    },
+    {
+      "scope": "source",
+      "path": "utils/__init__.py",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "scope": "source",
+      "path": "utils/audio.py",
+      "bytes": 5217,
+      "sha256": "1194cb8c71892e7f2850c051888da46f925a00a6f168736548f8b3dcc2e2302f"
+    },
+    {
+      "scope": "source",
+      "path": "utils/checkpoint.py",
+      "bytes": 7248,
+      "sha256": "136e192168794bdf181d6313dccad7b5013e05ee6465c8d804601861a5c693a1"
+    },
+    {
+      "scope": "source",
+      "path": "utils/commons.py",
+      "bytes": 2986,
+      "sha256": "d789c4176b2f396de33ba3e26052bb37d3fef8f73a2e364dd74eeee3d6240abf"
+    },
+    {
+      "scope": "source",
+      "path": "utils/data_processor.py",
+      "bytes": 2236,
+      "sha256": "431832bc73fc42d3190bb73591ee616d7fab113b9209a4791db5bc6155405df6"
+    },
+    {
+      "scope": "source",
+      "path": "utils/file.py",
+      "bytes": 3908,
+      "sha256": "0ee7ccf678bf1d1c158c6938c1904a78dd35f1bb9cc7cbe1ed51474d55b61ada"
+    },
+    {
+      "scope": "source",
+      "path": "utils/log.py",
+      "bytes": 6548,
+      "sha256": "ae2896331a57fe6726d4e42c7cef180a153ef5015cba65b2af2f6232916d476c"
+    },
+    {
+      "scope": "source",
+      "path": "utils/plot.py",
+      "bytes": 1723,
+      "sha256": "c5c2120d9ec7757f2f2523353d397b0c6916c8f461ff960f156fe27288b458d4"
+    },
+    {
+      "scope": "source",
+      "path": "utils/scheduler.py",
+      "bytes": 30238,
+      "sha256": "f1732cac75e9badcd59607076ca05b7fc7e05f3c60368195eaead569b2e2a591"
+    },
+    {
+      "scope": "source",
+      "path": "utils/train_utils.py",
+      "bytes": 21573,
+      "sha256": "6a3e2d8827b5844af50cf7101cdaa250ed4c3e107de5710c1e73e8f418ccd035"
+    },
+    {
+      "scope": "tokenizer",
+      "path": "config.json",
+      "bytes": 1746,
+      "sha256": "5a5181fcc293ced0a1e7455f6e3503ce4e8be9229922ea34aeb785f62720c0aa"
+    },
+    {
+      "scope": "tokenizer",
+      "path": "preprocessor_config.json",
+      "bytes": 340,
+      "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"
+    },
+    {
+      "scope": "speaker",
+      "path": "configuration.json",
+      "bytes": 405,
+      "sha256": "bbd0c639f5c73325ad9f080d9f8866b613f739546216dc090eabe65ed0bbdd18"
+    }
+  ]
+}
