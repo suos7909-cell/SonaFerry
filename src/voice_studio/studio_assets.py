@@ -2,7 +2,7 @@
 
 ASSET_SHA256 = {
     'studio.html': '240d61b4cebfeb066f3562cf7baba41bbe45fda528b226ab0fec423064911126',
-    'studio.css': '170b48830501204394dea6b3e191936519f6ac8492bd226c07e0ae61b662bf64',
+    'studio.css': '4e057c3ee3f887fe5fd074f759bd39946bc9c6f92474b7d5a3b23fbeae4c1df5',
     'studio.js': 'ac167106e7baad79fd01db21ef5ca3a835339bb718a8c477de0f3d764d3b606a',
     'icons.js': '4163c3c1523fc0a8ff744a43c7560e6fc6c62b787ed25bb042baf16fe55be57b',
 }

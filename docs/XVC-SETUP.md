@@ -1,6 +1,8 @@
 # X-VC 自然女声实验设置
 
-面向 Windows / Python 3.12 / NVIDIA CUDA。先按 README 准备本项目的 `.venv`、CUDA 13 推理依赖和已核验的 VoxMod 虚拟麦线路。下面的安装脚本只向独立环境安装 X-VC 兼容依赖，复用原环境的 Torch/TorchAudio，不降级原环境。
+> 这是面向已有授权参考音频及兼容专用驱动的实验路径。公开版的 RVC 变声、实时耳返和方言录入均无需本步骤。仓库未分发旧版驱动和参考音频。
+
+面向 Windows / Python 3.12 / NVIDIA CUDA。先按 README 准备本项目的 `.venv`、CUDA 13 推理依赖和已核验的旧版专用虚拟麦线路（VoxMod Virtual Microphone）。下面的安装脚本只向独立环境安装 X-VC 兼容依赖，复用原环境的 Torch/TorchAudio，不降级原环境。
 
 ```powershell
 git clone https://github.com/Jerrister/X-VC.git .experiments/X-VC
