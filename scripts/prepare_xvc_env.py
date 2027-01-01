@@ -67,27 +67,27 @@ def base_inventory():
     return result
 
 
-def prepare():
+def prepare(*, new_plan=False):
     if not BASE_SITE.is_dir():
         raise RuntimeError(f"Product environment not found: {BASE_SITE}")
     if not PYTHON.is_file():
-        venv.EnvBuilder(with_pip=True, system_site_packages=True).create(ENV)
+        venv.EnvBuilder(with_pip=True, system_site_packages=False).create(ENV)
     LOCAL_SITE.mkdir(parents=True, exist_ok=True)
     # A child venv does not inherit its parent venv. Append the parent package
     # directory after this overlay's own packages, before global site-packages.
     # Process the parent's legitimate .pth hooks as a normal site directory.
     # In particular, Python 3.12 needs setuptools' distutils compatibility hook.
     (LOCAL_SITE / "xvc_product_runtime.pth").write_text(
-        "import site; site.addsitedir(" + repr(str(BASE_SITE)) + ")\n", encoding="utf-8")
-    check = subprocess.check_output([str(PYTHON), "-c", "import sys; print(sys.prefix)"],
-                                    text=True, env=environment()).strip()
+        "import site; site.addsitedir(" + ascii(str(BASE_SITE)) + ")\n", encoding="utf-8")
+    check = subprocess.check_output([str(PYTHON), "-I", "-X", "utf8", "-c", "import sys; print(sys.prefix)"],
+                                    encoding="utf-8", env=environment()).strip()
     if Path(check).resolve() != ENV.resolve():
         raise RuntimeError(f"Refusing pip outside isolated environment: {check}")
     before = ENV / "product-metadata-before.json"
-    if not before.exists():
+    if new_plan or not before.exists():
         before.write_text(json.dumps(base_inventory(), indent=2), encoding="utf-8")
     protected_code = "import importlib.metadata as m,json; print(json.dumps({n:m.version(n) for n in " + repr(sorted(PROTECTED)) + "}))"
-    versions = json.loads(subprocess.check_output([str(PYTHON), "-c", protected_code], text=True, env=environment()))
+    versions = json.loads(subprocess.check_output([str(PYTHON), "-I", "-X", "utf8", "-c", protected_code], encoding="utf-8", env=environment()))
     constraints = ENV / "constraints.txt"
     constraints.write_text("\n".join(f"{n}=={v}" for n, v in sorted(versions.items())) + "\n", encoding="utf-8")
     return constraints
@@ -123,8 +123,9 @@ def install(constraints):
         if not digest:
             raise RuntimeError(f"Reviewed artifact has no SHA256: {info['url']}")
         pins.append(info["url"].split("#")[0] + "#sha256=" + digest)
-    subprocess.run([str(PYTHON), "-m", "pip", "install", "--no-deps", "--disable-pip-version-check",
-                    "--constraint", str(constraints), *pins], check=True, env=environment())
+    if pins:
+        subprocess.run([str(PYTHON), "-m", "pip", "install", "--no-deps", "--disable-pip-version-check",
+                        "--constraint", str(constraints), *pins], check=True, env=environment())
     unchanged()
 
 
@@ -137,7 +138,7 @@ def unchanged():
     print("Product environment package metadata unchanged.")
 
 
-def verify():
+def verify(*, check=False):
     code = r'''
 import importlib, importlib.metadata as metadata, json, sys
 modules = ["torch", "torchaudio", "transformers", "hydra", "omegaconf", "x_transformers", "einops", "audiotools", "wandb", "matplotlib", "tensorboard", "soxr", "soundfile", "tqdm"]
@@ -172,7 +173,12 @@ if (source / "configs" / "xvc.yaml").is_file():
     inspect_targets(config["model"]["generator"])
 print(json.dumps({"python": sys.executable, "prefix": sys.prefix, "modules": results, "private_apis": "imported", "source_classes": source_classes, "cuda_build": __import__("torch").version.cuda, "cuda_tensor_operations": False, "audio_devices_opened": False}, indent=2))
 '''
-    result = subprocess.run([str(PYTHON), "-c", code], text=True, capture_output=True, env=environment())
+    result = subprocess.run([str(PYTHON), "-I", "-B", "-X", "utf8", "-c", code], encoding='utf-8',
+                            errors='replace', capture_output=True, env=environment())
+    if check:
+        if result.returncode:
+            raise RuntimeError(result.stderr[-900:])
+        return
     (ENV / "import-verification.stdout.txt").write_text(result.stdout, encoding="utf-8")
     (ENV / "import-verification.stderr.txt").write_text(result.stderr, encoding="utf-8")
     print(result.stdout)
@@ -185,9 +191,12 @@ print(json.dumps({"python": sys.executable, "prefix": sys.prefix, "modules": res
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["plan", "install", "verify"])
+    parser.add_argument("action", choices=["plan", "install", "verify", "check"])
     action = parser.parse_args().action
-    constraints = prepare()
+    if action == "check":
+        verify(check=True)
+        sys.exit(0)
+    constraints = prepare(new_plan=action == "plan")
     if action == "plan":
         plan(constraints)
     elif action == "install":

@@ -9,14 +9,28 @@ body:
     id: version
     attributes:
       label: 声渡版本和 Windows 版本
-      placeholder: 例如 1.0.0，Windows 11 x64
+      placeholder: 例如 2.0.0，Windows 11 x64
     validations:
       required: true
   - type: textarea
     id: devices
     attributes:
-      label: 显卡与音频线路
-      description: 显卡和驱动版本、麦克风、虚拟声卡、耳机、采样率。可省略设备序列号。
+      label: 处理器、显卡与音频线路
+      description: CPU 型号、显卡和驱动版本、麦克风、虚拟声卡、耳机、采样率。可省略设备序列号。
+  - type: dropdown
+    id: engine
+    attributes:
+      label: 当前变声方式
+      options:
+        - RVC 公开音色
+        - 自行导入 RVC 模型
+        - X-VC 参考录音
+        - 尚未启动或不确定
+  - type: textarea
+    id: processing
+    attributes:
+      label: 延迟及杂声排查
+      description: 填写档位、实际块长、处理耗时、缺音次数和除电流声模式。请说明原始麦克风是否也有相同杂声。
   - type: textarea
     id: reproduction
     attributes:

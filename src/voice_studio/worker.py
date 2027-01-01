@@ -264,10 +264,13 @@ def validate_noise_rack(value):
 
 
 class Session:
-    def __init__(self, parameters, asset_root: str, *, audio_sink=None, noise_rack=None, speaker_focus=False):
+    def __init__(self, parameters, asset_root: str, *, audio_sink=None, noise_rack=None, speaker_focus=False, monitor_only=False):
         if type(speaker_focus) is not bool:
             raise ValueError('声纹参数无效。')
         self.speaker_focus = speaker_focus
+        if type(monitor_only) is not bool or (monitor_only and (audio_sink or parameters.get('monitor_key'))):
+            raise ValueError('本机耳返只允许一个明确指定的实体播放端。')
+        self.monitor_only = monitor_only
         from .driver_feed_protocol import normalize_feed_sink
         self.audio_sink = normalize_feed_sink(audio_sink)
         self.feed_sink = None
@@ -281,6 +284,8 @@ class Session:
         model = next((m for m in read_catalog() if m.id == self.settings.model_id), None)
         if model is None:
             raise ValueError("音色已从目录移除")
+        if model.version == 'xvc':
+            raise ValueError("参考录音需要使用 X-VC 引擎。")
         require_model(entitlement(), model)
         from .model_store import verify_model
         verify_model(model)
@@ -418,7 +423,7 @@ class Session:
                             self._stop_recording()
                         monitor_status = self._monitor_snapshot()
                         use_rnnoise = self.settings.input_denoise and not self.speaker_focus
-                        emit("health", denoise_ms=round(self.kernel.denoise_ms, 1), block_ms=frames / 48, input_denoise=use_rnnoise, output_denoise=self.settings.output_denoise, speech_probability=round(self.kernel.input_denoiser.speech_probability, 3) if use_rnnoise else 0., infer_ms=round(elapsed, 1), input_level=float(np.max(np.abs(data))), output_level=float(np.max(np.abs(audio))), underruns=self.outputs.underruns, dropped=self.inputs.dropped + self.outputs.dropped, audio_status=self.callback_status, recording_dropped=self.recording.dropped if self.recording else 0, recording_error=self.recording.error if self.recording else None,
+                        emit("health", denoise_ms=round(self.kernel.denoise_ms, 1), block_ms=frames / 48, input_denoise=use_rnnoise, output_denoise=self.settings.output_denoise, speech_probability=round(self.kernel.input_denoiser.speech_probability, 3) if use_rnnoise else 0., infer_ms=round(elapsed, 1), input_level=float(np.max(np.abs(data))), output_level=float(np.max(np.abs(audio))), underruns=max(0, self.outputs.underruns-getattr(self.outputs, 'startup_underruns', 0)), dropped=self.inputs.dropped + self.outputs.dropped, audio_status=self.callback_status, recording_dropped=self.recording.dropped if self.recording else 0, recording_error=self.recording.error if self.recording else None,
                             processing_timings=performance.timings.snapshot(),
                             speaker_focus=self._focus_snapshot(),
                             model_context=self._context_snapshot(),
@@ -432,7 +437,7 @@ class Session:
                             stage_timings_ms={key: round(value, 3) for key, value in self.kernel.timings_ms.items()},
                             inference_execution=self._execution_snapshot(),
                             input_queue_wait_ms=queue_wait_ms, input_block_age_ms=input_block_age_ms, audio_streams=self.stream_info,
-                            monitor_underruns=monitor_status.get('underruns', 0),
+                            monitor_underruns=monitor_status.get('playback_underruns', monitor_status.get('underruns', 0)),
                             monitor_dropped=monitor_status.get('dropped_blocks', 0),
                             monitor_audio_status=monitor_status.get('callback_status', 0),
                             monitor=monitor_status,
@@ -613,7 +618,9 @@ class Session:
         from .kernel import RealtimeKernel
         cpu_pitch = (app_root()/'data/compat-test.json').is_file()
         cpu_work = device.type == 'cpu' or (device.type == 'privateuseone' and cpu_pitch)
-        torch.set_num_threads(min(4, max(1, (os.cpu_count() or 2) // 2)) if cpu_work else 1)
+        from .quality_settings import cpu_threads
+        context = self.settings.extra_time if device.type == 'cpu' else 1.5
+        torch.set_num_threads(cpu_threads(os.cpu_count(), context) if cpu_work else 1)
         emit("progress", message=f"正在加载音色 · {device_name}")
         cache_key = (str(device), dtype, self.asset_root)
         self.kernel = _cached_kernel[1] if _cached_kernel and _cached_kernel[0] == cache_key else RealtimeKernel()
@@ -632,6 +639,7 @@ class Session:
         self.kernel.gui_config = SimpleNamespace(pth_path=self.model.weights, index_path=self.model.index or "", pitch=s.pitch, formant=s.formant, index_rate=s.index_rate, rms_mix_rate=s.rms_mix_rate, block_time=s.block_time, crossfade_time=s.crossfade_time, extra_time=context, threhold=s.threshold, I_noise_reduce=s.input_denoise, O_noise_reduce=s.output_denoise, denoise_strength=getattr(s, 'denoise_strength', .75), f0method=s.f0method, sr_type="sr_device")
         self.kernel.gui_config.noise_rack = (getattr(self, 'noise_rack_config', None)
             if self.kernel.speaker_focus is None else None)
+        self.kernel.gui_config.hum_filter = getattr(s, 'hum_filter', 'auto')
         self.kernel.gui_config.quality_alignment = True
         # The model has already passed verify_model. Match the weights,
         # not a display name or a user-editable preset. Reset on every swap.
@@ -819,6 +827,12 @@ class Session:
         if input_device["hostapi_name"] != output_device["hostapi_name"]:
             raise ValueError("输入与输出请使用相同音频接口")
         self.standard_output_route = None
+        if getattr(self, 'monitor_only', False):
+            from .audio_inventory import is_physical_microphone
+            from .xvc_output import validate_monitor_device
+            if not is_physical_microphone(input_device):
+                raise ValueError('本机耳返需要有效的 WASAPI 实体麦克风。')
+            validate_monitor_device(output_device)
         if output_device.get('family') in ('vbcable', 'voicemeeter'):
             from .audio_inventory import require_virtual_output_pair
             self.standard_output_route = require_virtual_output_pair(output_device)
@@ -878,7 +892,8 @@ class Session:
         self.stream_info["generation"] = getattr(self, "stream_generation", 0) + 1
         self.stream_generation = self.stream_info["generation"]
         streams.extend(opened)
-        self._start_monitor(sd, frames, output_device)
+        if not getattr(self, 'monitor_only', False):
+            self._start_monitor(sd, frames, output_device)
         emit("performance", message=f"音频设备收发块 {callback_frames / 48:g} ms · 推理块 {frames / 48:g} ms" + (" · 已回退兼容缓冲" if self.stream_info["fallback_used"] or self.stream_info["blocksize_fallback"] else ""), audio_streams=self.stream_info)
 
     def _open_feed_streams(self, streams, sd, s, frames, BlockPool):
@@ -950,7 +965,7 @@ class Session:
                     if 'audio_sink' in command and command['audio_sink'] != getattr(self, 'audio_sink', None):
                         raise ValueError('更换音频输出线路需要先停止变声')
                     updated = AudioSettings(**command["settings"]).validate(entitlement())
-                    restart = ("model_id", "component", "device_index", "input_key", "output_key", "monitor_key", "block_time", "crossfade_time", "extra_time", "f0method", "pitch_protection", "tail_protection", "inference_precision")
+                    restart = ("model_id", "component", "device_index", "input_key", "output_key", "monitor_key", "block_time", "crossfade_time", "extra_time", "f0method", "pitch_protection", "tail_protection", "inference_precision", "hum_filter")
                     if any(getattr(updated, n) != getattr(self.settings, n) for n in restart):
                         raise ValueError("这些设置需要停止变声后调整")
                     if updated.index_rate and not (self.model.index and Path(self.model.index).is_file()):
@@ -1066,6 +1081,8 @@ def main():
                 if session and session.thread.is_alive():
                     raise ValueError("请先停止当前变声")
                 options = {'noise_rack': request['noise_rack']} if 'noise_rack' in request else {}
+                if 'monitor_only' in request:
+                    options['monitor_only'] = request['monitor_only']
                 if 'speaker_focus' in request:
                     options['speaker_focus'] = request['speaker_focus']
                 session = Session(request["settings"], request["asset_root"], audio_sink=request.get('audio_sink'), **options)

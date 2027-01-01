@@ -233,6 +233,68 @@ class XvcLiveTests(unittest.TestCase):
         report = session.run()
         return report, events
 
+    def test_private_reference_id_is_resolved_at_start_without_disclosing_its_path(self):
+        identifier = 'local_' + 'b'*32
+        backend = FakeBackend()
+        backend.cancel = threading.Event()
+        config = self.config(reference_id=identifier, hum_filter='auto')
+        reference = Path('private/recording.wav')
+        with mock.patch('voice_studio.personal_voices.load_reference', return_value=reference) as lookup:
+            session = live.LiveSession(config,backend=backend,cancellation=backend.cancel,emit=lambda *a,**k:None)
+            report = session.run()
+        self.assertEqual(report['status'],'stopped')
+        self.assertEqual(backend.assert_reference,str(reference))
+        lookup.assert_called_once_with(identifier)
+        self.assertNotIn('recording.wav',json.dumps(report))
+        for value in ('../recording.wav','free_male','c:/xx.wav',False):
+            with self.assertRaises(ValueError):
+                self.config(reference_id=value).validate()
+        with self.assertRaises(ValueError):
+            self.config(hum_filter='unsupported').validate()
+
+    def test_standard_output_requires_a_verified_pair_and_explicit_monitor_checks(self):
+        from voice_studio.xvc_output import output_plan, normalize_output
+        for shape in ({'kind':'paired-wasapi','output_key':''},
+                      {'kind':'monitor-only','output_key':'out','device':9},
+                      {'kind':'paired-wasapi','output_key':'a\\b\n'}):
+            with self.assertRaises(ValueError):
+                normalize_output(shape)
+        spec = {'kind':'paired-wasapi','output_key':'virtual'}
+        device = {'key':'virtual','index':2,'max_output_channels':2,'family':'vbcable'}
+        with mock.patch('voice_studio.runtime.choose_device',return_value=device), \
+             mock.patch('voice_studio.audio_inventory.require_virtual_output_pair',
+                        return_value={'capture_endpoint_id':'paired'}) as pair:
+            plan = output_plan(spec, [device])
+            pair.assert_called_once_with(device)
+        self.assertEqual(plan['capture_endpoint_id'],'paired')
+        self.assertEqual(plan['device_index'],2)
+        with mock.patch('voice_studio.runtime.choose_device',return_value=device):
+            with self.assertRaises(ValueError):
+                output_plan(dict(kind='monitor-only',output_key='virtual'),[device])
+            with self.assertRaises(ValueError):
+                output_plan(spec,[device])
+
+    def test_wasapi_output_sends_stereo_converted_only_with_bounded_queue_and_stop(self):
+        from voice_studio.xvc_output import WasapiOutput
+        backend = mock.Mock()
+        backend.open_monitor.return_value = ([mock.Mock(active=True)],{})
+        cancel = threading.Event()
+        sink = WasapiOutput(backend, {'device_index':9,'kind':'paired-wasapi'}, cancel)
+        with mock.patch('sounddevice.WasapiSettings',return_value=None):
+            sink.start()
+        callback = backend.open_monitor.call_args.args[1]
+        data = np.linspace(-.07,.1,live.OUTPUT_FRAMES,dtype='float32')
+        self.assertTrue(sink.produce(data))
+        frames = np.zeros((live.OUTPUT_FRAMES+1920,2),np.float32)
+        callback(frames,len(frames),None,None)
+        np.testing.assert_array_equal(frames[:,0],frames[:,1])
+        np.testing.assert_allclose(frames[-4800:,0],data[-4800:])
+        self.assertFalse(sink.snapshot()['delivery_verified'])
+        cancel.set()
+        self.assertFalse(sink.produce(data))
+        sink.close()
+        backend.close_monitor.assert_called_once()
+
     def test_probe_does_not_construct_model_sink_or_capture(self):
         backend = FakeBackend()
         events = []

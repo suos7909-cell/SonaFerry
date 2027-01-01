@@ -26,6 +26,7 @@ class FakeBridge(QObject):
         self.active = False
         self.calls = []
     def start(self, input_key, sink_spec, device_index=0, **kwargs):
+        self.options = kwargs
         self.calls.append((input_key, sink_spec, device_index))
         self.active = True
         return True
@@ -81,6 +82,47 @@ class NaturalModeTests(unittest.TestCase):
         p = patch.object(self.window, 'feed_route_ready', return_value=True)
         p.start(); self.addCleanup(p.stop)
         return selected
+
+    def test_selected_reference_routes_to_matching_id_and_then_switches_back(self):
+        from dataclasses import replace
+        self.prepare_route()
+        initial = replace(self.window.selected,weights=__file__)
+        model = replace(initial, id='local_'+'a'*32, name='自己的男声', gender='male',
+                        version='xvc', index=None)
+        self.window.models.append(model)
+        self.window.select_model(model)
+        self.assertTrue(self.mode.selected)
+        self.assertEqual(self.mode.snapshot()['reference_id'],model.id)
+        self.assertEqual(self.mode.snapshot()['reference'],model.name)
+        self.assertTrue(self.mode.start())
+        self.assertEqual(self.mode.bridge.options['reference_id'],model.id)
+        self.mode.bridge.active = False
+        self.window.loading = False
+        self.window.select_model(initial)
+        self.assertFalse(self.mode.selected)
+        self.assertEqual(self.window.selected.id,initial.id)
+
+    def test_game_mode_supports_a_paired_virtual_cable(self):
+        self.prepare_route()
+        self.window.audio_sink = None
+        with patch.object(self.window,'selected_standard_route',return_value=(
+                {'key':'cable-out'}, {'key':'cable-in'}, 0)):
+            self.assertTrue(self.mode.readiness()['output']['ready'])
+            self.assertTrue(self.mode.start())
+            self.assertEqual(self.mode.bridge.calls[0][1], {'kind':'paired-wasapi','output_key':'cable-out'})
+
+    def test_explicit_monitor_can_run_alone_without_a_game_route(self):
+        self.prepare_route()
+        self.window.audio_sink = None
+        with patch.object(self.window,'selected_standard_route',return_value=None), \
+             patch.object(self.mode,'preferred_monitor',return_value='headphones'):
+            self.assertTrue(self.mode.toggle_monitor())
+        self.assertEqual(self.mode.bridge.calls[0][1], {'kind':'monitor-only','output_key':'headphones'})
+        self.assertIsNone(self.mode.bridge.options['monitor_key'])
+        self.mode.handle({'event':'state','state':'running'})
+        self.assertTrue(self.mode.monitor_snapshot()['active'])
+        self.assertTrue(self.mode.toggle_monitor())
+        self.assertIn('stop',self.mode.bridge.calls)
 
     def test_prepared_install_defaults_to_natural_without_changing_voice_settings(self):
         self.assertTrue(self.mode.selected)

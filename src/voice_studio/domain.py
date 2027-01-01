@@ -209,6 +209,9 @@ def read_catalog(path: Path | None = None) -> list[Model]:
             ids = {m.id for m in models}
             models = [m for m in supplied if m.id not in ids] + models
         models = resolve_models(models)
+        from .personal_voices import personal_models
+        existing = {m.id for m in models}
+        models.extend(m for m in personal_models() if m.id not in existing)
     return models
 
 
@@ -287,6 +290,7 @@ class AudioSettings:
     component: str = "cuda13"
     device_index: int = -1
     inference_precision: str = 'float32'
+    hum_filter: str = 'auto'
 
     def validate(self, entitlement: Entitlements | None = None):
         ranges = {"pitch": (-24, 24), "formant": (-12, 12), "index_rate": (0, 1), "rms_mix_rate": (0, 1), "output_gain_db": (-18, 6), "denoise_strength": (0, 1), "block_time": (0.08, 0.5), "crossfade_time": (0.01, 0.08), "extra_time": (0.5, 2.5), "threshold": (-60, -10)}
@@ -300,6 +304,8 @@ class AudioSettings:
             raise ValueError("降噪设置格式无效")
         if self.pitch_protection not in ('off', 'natural', 'strong') or type(self.tail_protection) is not bool:
             raise ValueError('音质保护设置无效')
+        if self.hum_filter not in ('auto', 'off', '50', '60'):
+            raise ValueError('除电流声档位无效')
         if self.f0method not in {"rmvpe", "fcpe", "pm"}:
             raise ValueError("不支持的音高算法")
         if not isinstance(self.inference_precision, str) or self.inference_precision not in {'float32', 'float16'}:
@@ -330,6 +336,7 @@ def runtime_settings(settings: AudioSettings, *, include_output_gain=False, incl
         result.pop('pitch_protection', None)
         result.pop('tail_protection', None)
         result.pop('inference_precision', None)
+        result.pop('hum_filter', None)
     return result
 
 
@@ -349,6 +356,8 @@ class SettingsStore:
                 raw.pop('pitch_protection', None)
             if type(raw.get('tail_protection', True)) is not bool:
                 raw.pop('tail_protection', None)
+            if raw.get('hum_filter','auto') not in ('auto','50','60','off'):
+                raw.pop('hum_filter', None)
             precision = raw.get('inference_precision', 'float32')
             if not isinstance(precision, str) or precision not in {'float32', 'float16'}:
                 raw.pop('inference_precision', None)

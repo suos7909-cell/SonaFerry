@@ -24,16 +24,16 @@ from .product_info import installed_version
 
 PAGES = ('work', 'library', 'account', 'settings')
 SLIDERS = {'pitch': 'pitch', 'formant': 'formant', 'rms': 'rms_mix',
-           'gain': 'output_gain', 'noise': 'denoise_strength'}
+           'gain': 'output_gain', 'noise': 'denoise_strength', 'index_rate': 'index_rate'}
 COMBOS = {'scheme': 'route_mode', 'mic': 'mic', 'output': 'output', 'monitor': 'monitor',
           'local_output': 'output',
           'hostapi': 'hostapi', 'component': 'component_choice', 'device': 'device_choice',
           'clarity': 'content_context', 'pitch_mode': 'pitch_protection',
-          'profile': 'profile', 'preset': 'preset_choice'}
+          'profile': 'profile', 'preset': 'preset_choice', 'hum_filter': 'hum_filter'}
 CHECKS = {'input_noise': 'input_noise', 'output_noise': 'output_noise', 'tail': 'tail_protection',
           'gpu_diagnostics': 'gpu_activity_diagnostics'}
 WINDOWS_STUDIO_SURFACE = sys.platform == 'win32'
-STUDIO_SURFACE_COLORS = {'light': '#F3F5EF', 'dark': '#101313'}
+STUDIO_SURFACE_COLORS = {'light': '#F4F5F7', 'dark': '#101115'}
 
 
 class RoundedStudioFrame(QObject):
@@ -226,6 +226,11 @@ class StudioBridge(QObject):
     def snapshot(self):
         w = self.window
         rack = w.noise_rack_panel
+        health = getattr(w, 'last_audio_health', {}) if w.running else {}
+        if w.natural_mode.selected:
+            health = {**health, 'block_ms': 120, 'dropped': health.get('capture_dropped'),
+                      'monitor_underruns': (health.get('monitor') or {}).get('underruns')}
+        from .quality_settings import LATENCY_PROFILES
         entitlements = w.entitlements
         # An entitled control can still be disabled while the audio engine is busy.
         membership = {feature: entitlements.feature(feature)
@@ -266,20 +271,30 @@ class StudioBridge(QObject):
         public_library = not w.cloud and any(
             m.id in ('rvc_0b26f0d3050200b28f36', 'rvc_ff9290ae9a9674d23459')
             and w.model_ready(m) for m in w.models)
+        from .personal_voices import is_personal
         for model in w.models:
             if public_library and not (w.model_ready(model) or model.preview or model.id == w.selected.id):
                 continue
             avatar = model.avatar if model.avatar and Path(model.avatar).name == model.avatar else None
             info = voice_details(model)
+            personal = is_personal(model.id)
+            reference = personal and model.version == 'xvc'
+            if personal:
+                info.update(traits=[model.subtitle, '本机保存'], source_name='我的音色',
+                            review_label='本机导入', license=model.rights, source_status='local',
+                            preview_origin='reference' if reference else 'unavailable',
+                            preview_available=reference, preview_duration=max(0,(model.size_bytes-44)/32000) if reference else 0)
             preview = model.preview if model.preview and Path(model.preview).name == model.preview else None
             voices.append({'id': model.id, 'name': model.name, 'short': model.name.split('-', 1)[-1],
                 'desc': model.subtitle or model.description, 'downloaded': w.model_ready(model),
+                'personal': personal, 'kind': 'reference' if reference else 'rvc',
+                'indexed': bool(model.index),
                 'free': model.free, 'fav': w.library_preferences.favorite(model.id),
                 'note': w.library_preferences.note(model.id), 'allowed': entitlements.model(model.id),
                 'avatar': '../avatars/'+avatar if avatar else '', 'action': w.model_action_text(model),
                 'aliases': list(dict.fromkeys([*model.aliases, *info.get('aliases', [])])),
                 'category': info.get('category', model.category), 'gender': model.gender,
-                'preview_available': bool(preview and (app_root()/'data/previews'/preview).is_file()
+                'preview_available': reference or bool(preview and (app_root()/'data/previews'/preview).is_file()
                                           and info.get('preview_available', True)),
                 'info': info})
         readiness = self.readiness_state()
@@ -289,6 +304,7 @@ class StudioBridge(QObject):
         receiver = self.selected_receiver()
         return {'version': self._version, 'page': PAGES[w.pages.currentIndex()],
             'voice_engine': w.natural_mode.snapshot(),
+            'personal': w.personal.snapshot(),
             'ear_return': w.natural_mode.monitor_snapshot(),
             'speaker_focus': w.speaker_focus.snapshot() if getattr(w, 'speaker_focus', None) else {},
             'maximized': w.isMaximized() or w.isFullScreen(),
@@ -302,7 +318,10 @@ class StudioBridge(QObject):
             'health': w.health_label.text(), 'model_status': w.model_status.text(),
             'execution': w.execution_status.text(), 'gpu': w.gpu_label.text(),
             'quality': {'component': w.settings.component, 'precision': w.settings.inference_precision,
-                        'context': w.settings.extra_time},
+                        'context': w.settings.extra_time, 'has_index': w.has_voice_index(),
+                        'profiles': [{'ms': ms, 'name': name, 'hint': hint} for ms, name, _, _, hint in LATENCY_PROFILES],
+                        'block_ms': health.get('block_ms', round(w.settings.block_time*1000)),
+                        **{key: health.get(key) for key in ('infer_ms', 'underruns', 'dropped', 'monitor_underruns')}},
             'audio_scenes': w.device_scenes.snapshot(),
             'components': [{'id': c.id, 'name': c.name, 'available': c.available} for c in w.registry.components],
             'independent_feed': w.requires_independent_feed,
@@ -344,24 +363,34 @@ class StudioBridge(QObject):
     def dispatch(self, raw):
         if not self.ready or len(raw) > 8192:
             return
+        request = None
         try:
             request = json.loads(raw)
             if not isinstance(request, dict):
                 raise ValueError('操作格式无效')
             self._dispatch(request)
         except (ValueError, TypeError, KeyError, OSError) as error:
-            self.notice.emit(str(error)[:400])
+            if (isinstance(request, dict) and request.get('action') == 'personal'
+                    and request.get('operation') == 'import' and not self.window.personal.busy):
+                self.window.personal.phase = 'error'
+                self.window.personal.message = str(error)[:240]
+            else:
+                self.notice.emit(str(error)[:400])
         self.push(force=True)
 
     def _dispatch(self, r):
         w, action = self.window, r.get('action')
         key, value = r.get('key'), r.get('value')
         focus = getattr(w, 'speaker_focus', None)
+        if w.personal.busy and action not in ('modal_state','window','page'):
+            raise ValueError('正在本机校验音色，请稍候。')
         if focus and focus.busy and action not in ('speaker_focus', 'modal_state', 'window'):
             raise ValueError('请先完成或取消声纹录入。')
         if w.device_scenes.state['busy'] and action not in ('page', 'window', 'modal_state', 'audio_scene', 'export', 'appearance', 'open_data'):
             raise ValueError('正在切换声音设备，请等待完成。')
-        if action == 'speaker_focus':
+        if action == 'personal':
+            w.personal.dispatch(r)
+        elif action == 'speaker_focus':
             if not focus:
                 raise ValueError('当前窗口不支持声纹录入。')
             focus.dispatch(value)
@@ -390,11 +419,16 @@ class StudioBridge(QObject):
             w.device_scenes.dispatch(r)
         elif action == 'workstation_quality':
             w.apply_workstation_quality()
+        elif action == 'lightweight_quality':
+            w.apply_workstation_quality(lightweight=True)
         elif action == 'combo':
             if key == 'rack_mode' and w.noise_rack_panel is None: raise ValueError('当前环境未启用内置机架')
             control = w.noise_rack_panel.algorithm if key == 'rack_mode' else self.combo_widget(key) if key in COMBOS else getattr(w, 'preview_output', None) if key == 'preview_output' else None
             if control is None: raise ValueError('选择项无效')
+            reapply = key == 'profile' and control.currentIndex() == value
             self._index(control, value)
+            if reapply:
+                w.apply_latency_profile()
         elif action == 'check':
             if type(value) is not bool: raise ValueError('开关值无效')
             if key in ('enhance', 'guard') and w.noise_rack_panel is None: raise ValueError('当前环境未启用内置机架')
@@ -415,6 +449,9 @@ class StudioBridge(QObject):
             if action == 'use': w.select_model(model)
             elif action == 'preview': w.preview_voice(model)
             elif action == 'download':
+                from .personal_voices import is_personal
+                if is_personal(model.id):
+                    raise ValueError('本机音色只从文件导入。')
                 if w.entitlements.model(model.id): w.download_selected(model)
                 else: w.show_page(2)
             else:

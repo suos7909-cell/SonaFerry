@@ -36,16 +36,16 @@ class AppearanceStore:
 
 
 PALETTES = {
-    'light': dict(ink='#202720', muted='#626D62', accent='#536A14', on_accent='#FFFFFF',
-                  action='#D8F36A', on_action='#17200D', surface='#FFFEF9',
-                  input='#F0F0E8', line='#D6DBCE', teal='#4E6D39', backdrop='#F5F4EE',
-                  sidebar='#EEEFE7', hero='#E8EDDB', disabled='#929A8D',
-                  success='#2D6C49', warning='#875D15'),
-    'dark': dict(ink='#F1F4ED', muted='#A4ADA6', accent='#D8F36A', on_accent='#17200D',
-                 action='#D8F36A', on_action='#17200D', surface='#191E1D',
-                 input='#121716', line='#323C37', teal='#C7E975', backdrop='#101313',
-                 sidebar='#131816', hero='#222B23', disabled='#778178',
-                 success='#B4D783', warning='#E5BF70'),
+    'light': dict(ink='#22252D', muted='#5B606B', accent='#984713', on_accent='#FFFFFF',
+                  action='#FFA369', on_action='#2B180C', surface='#FFFFFF',
+                  input='#F5F6F8', line='#D7DAE0', teal='#985023', backdrop='#F4F5F7',
+                  sidebar='#EDEFF2', hero='#FFEBDD', disabled='#8B919F',
+                  success='#90451E', warning='#875D15'),
+    'dark': dict(ink='#F4F3F1', muted='#B6BAC6', accent='#FFA369', on_accent='#2B180C',
+                 action='#FFA369', on_action='#2B180C', surface='#1B1D23',
+                 input='#14161C', line='#32353F', teal='#FFBC8C', backdrop='#101115',
+                 sidebar='#15161B', hero='#3C2C24', disabled='#949BA9',
+                 success='#FFBC8C', warning='#E5BF70'),
 }
 
 

@@ -1,6 +1,8 @@
 """Causal output protection and confidence-aware overlap selection, on CPU."""
 import math
 import numpy as np
+
+from .line_noise import VoiceCleanup
 from scipy.signal import correlate, lfilter, butter
 from .speech_overlap import blend_speech_overlap
 

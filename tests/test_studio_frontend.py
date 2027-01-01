@@ -164,6 +164,8 @@ class FrontendTests(unittest.TestCase):
         self.js("document.querySelector('[data-focus-op=dialect]').click()")
         self.js("document.querySelector('[data-focus-op=forget]').click()")
         self.assertIn('方言',self.js("document.querySelector('#focus-delete').textContent"))
+        # Chromium can queue the old close event past a rapid reopen.
+        self.js("document.querySelector('#focus-dialog').dispatchEvent(new Event('close'))")
         self.js("document.querySelector('[data-focus-op=delete]').click()")
         self.spin(lambda:{'action':'speaker_focus','value':'delete_dialect'} in self.window.web_bridge.actions)
         focus.update(readings=['standard'],phase='idle')
@@ -196,6 +198,73 @@ class FrontendTests(unittest.TestCase):
         self.spin(lambda: bool(self.window.web_bridge.actions))
         self.assertEqual({'action': 'ear_return'}, self.window.web_bridge.actions[-1])
 
+    def test_missing_devices_are_labelled_and_monitor_route_is_clear(self):
+        self.state['page'] = 'work'
+        for key in ('mic', 'monitor', 'output'):
+            self.state['combos'][key].update(index=-1,options=[])
+        self.send(self.state)
+        self.assertIn('麦克风',self.js("document.querySelector('.route-select').selectedOptions[0]?.text || ''"))
+        self.assertIn('耳机',self.js("document.querySelector('[data-combo=monitor]').selectedOptions[0]?.text || ''"))
+        self.state['ear_return']['monitor_only'] = True
+        self.send(self.state)
+        self.assertIn('仅本机耳返',self.js("document.querySelector('#route-output').textContent"))
+        self.assertIn('未发送',self.js("document.querySelector('#route-receiver').textContent"))
+        self.state['ear_return']['monitor_only'] = False
+        self.state['combos']['mic'].update(index=0,options=[dict(label='USB MIC',enabled=True)])
+        self.send(self.state)
+        self.assertEqual('USB MIC',self.js("document.querySelector('.route-select').selectedOptions[0].text"))
+
+    def test_latency_buttons_show_real_block_compute_cost_and_underruns(self):
+        self.state['page'] = 'work'
+        self.state['combos']['profile']['enabled'] = True
+        self.send(self.state)
+        self.assertEqual(6,self.js('document.querySelectorAll("[data-latency]").length'))
+        self.js("document.querySelectorAll('[data-latency]')[1].click()")
+        self.spin(lambda:dict(action='combo',key='profile',value=1) in self.window.web_bridge.actions)
+        self.state['run'].update(running=True,active=True,phase='running')
+        self.state['quality'].update(block_ms=160,infer_ms=94.8,underruns=3,dropped=0,monitor_underruns=2)
+        self.send(self.state)
+        self.assertTrue(self.js("[...document.querySelectorAll('[data-latency]')].every(e=>e.disabled)"))
+        self.assertEqual('160 ms',self.js("document.querySelector('#actual-block').textContent"))
+        self.assertIn('94.8',self.js("document.querySelector('#actual-compute').textContent"))
+        self.assertIn('3',self.js("document.querySelector('#actual-gaps').textContent"))
+
+    def test_import_dialog_preserves_edits_requires_authorization_and_uses_native_picker(self):
+        self.state['personal'].update(available=True,phase='idle',engine_ready=False,reference='')
+        self.send(self.state)
+        self.assertTrue(self.js("(()=>{let b=document.querySelector('[data-page=library] [data-import]');if(!b)return false;b.click();return true})()"))
+        try:
+            self.assertTrue(self.js("document.querySelector('#import-dialog').open"))
+            self.js("document.querySelector('[data-pick=reference]').click()")
+            self.spin(lambda:dict(action='personal',operation='pick',key='reference') in self.window.web_bridge.actions)
+            self.state['personal']['reference']='sample.wav'
+            self.send(self.state)
+            self.assertTrue(self.js("document.querySelector('#save-import').disabled"))
+            self.js("(()=>{const n=document.querySelector('#voice-name');n.value='本地音色'; n.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#voice-consent').click()})()")
+            self.send(self.state)
+            self.assertEqual('本地音色',self.js("document.querySelector('#voice-name').value"))
+            self.js("document.querySelector('#save-import').click()")
+            self.spin(lambda:any(a.get('operation')=='import' for a in self.window.web_bridge.actions))
+            request=next(a for a in self.window.web_bridge.actions if a.get('operation')=='import')
+            self.assertEqual(request,dict(action='personal',operation='import',name='本地音色',kind='reference',gender='neutral',consent=True))
+            self.state['personal'].update(phase='error',message='录音太短')
+            self.send(self.state)
+            self.assertTrue(self.js("document.querySelector('#import-dialog').open"))
+            self.assertIn('录音太短',self.js("document.querySelector('#import-feedback').textContent"))
+        finally:
+            self.js("document.querySelector('#import-dialog')?.close()")
+
+    def test_personal_reference_hero_never_uses_the_legacy_female_label(self):
+        self.state['page']='work'
+        voice=self.state['voices'][0]
+        voice.update(name='新男声',kind='reference',personal=True,gender='male')
+        self.state['voice_engine'].update(selected='natural',personal=True,
+                   reference='新男声',reference_id=voice['id'],available=False)
+        self.send(self.state)
+        self.assertEqual('新男声',self.js("document.querySelector('#hero-name').textContent"))
+        self.assertTrue(self.js("document.querySelector('#reference-setup').getClientRects().length>0"))
+        self.assertFalse(self.js("!!document.querySelector('#latency-buttons').getClientRects().length"))
+
     def test_voice_direction_buttons_dispatch_explicit_choices_and_disable_when_busy(self):
         self.state['page'] = 'work'
         self.send(self.state)
@@ -210,13 +279,23 @@ class FrontendTests(unittest.TestCase):
 
     def test_workstation_quality_has_an_explicit_action_that_disables_while_running(self):
         self.state['page'] = 'settings'
+        self.state['combos']['component']['enabled'] = True
+        self.state['components'] = [dict(id='cpu', name='CPU', available=True)]
         self.send(self.state)
+        self.assertTrue(self.js("document.querySelector('[data-action=workstation_quality]').disabled"))
+        self.js("document.querySelector('[data-action=lightweight_quality]').click()")
+        self.spin(lambda: {'action':'lightweight_quality'} in self.window.web_bridge.actions)
+        self.window.web_bridge.actions.clear()
+        self.state['components'].append(dict(id='cuda13', name='CUDA 13', available=True))
+        self.send(self.state)
+        self.assertFalse(self.js("document.querySelector('[data-action=workstation_quality]').disabled"))
         self.assertTrue(self.js("(()=>{const b=document.querySelector('[data-action=workstation_quality]');if(!b)return false;b.click();return true})()"))
         self.spin(lambda: bool(self.window.web_bridge.actions))
         self.assertEqual(self.window.web_bridge.actions[-1], {'action': 'workstation_quality'})
         self.state['run']['active'] = True
         self.send(self.state)
         self.assertTrue(self.js("document.querySelector('[data-action=workstation_quality]').disabled"))
+        self.assertTrue(self.js("document.querySelector('[data-action=lightweight_quality]').disabled"))
 
     def test_device_scene_uses_endpoint_ids_and_exposes_restore(self):
         self.state['page'] = 'settings'

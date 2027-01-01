@@ -35,3 +35,12 @@ settings.json
 *.pem
 *.zip
 *.jsonl
+personal-voices/
+*.index
+*.ckpt
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.safetensors
+*.whl

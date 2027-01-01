@@ -60,6 +60,52 @@ class LibraryEarReturnTests(unittest.TestCase):
                 self.assertTrue(self.state()['enabled'])
                 self.assertTrue(self.window.record_button.isEnabled())
 
+    def test_monitor_without_game_output_never_persists_a_fake_game_route(self):
+        from types import SimpleNamespace
+        w = self.window
+        w.settings.route_mode='cable'
+        w.settings.input_key='mic'
+        w.settings.output_key='previous-output'
+        w.settings.monitor_key='phones'
+        mic = dict(key='mic',classification='physical',hostapi_name='Windows WASAPI',
+                   identity_status='resolved', endpoint_id='mic', endpoint_state=1,endpoint_flow=1,
+                   max_input_channels=1,max_output_channels=0)
+        phones = dict(key='phones',classification='physical',hostapi_name='Windows WASAPI',
+                      identity_status='resolved',endpoint_id='phones', endpoint_state=1,endpoint_flow=0,
+                      max_input_channels=0,max_output_channels=2)
+        def device(combo,kind):
+            return mic if combo is w.mic else phones if combo is w.monitor else None
+        component = SimpleNamespace(id='cpu',source_development=True,packaged_test_worker=False)
+        with patch.object(w,'selected_audio_device',side_effect=device), \
+             patch.object(w.natural_mode,'preferred_monitor',return_value='phones'), \
+             patch.object(w.registry,'select',return_value=component), \
+             patch.object(w.bridge,'request') as request, patch.object(w,'begin_route_check') as route, \
+             patch.object(w,'runtime_resources_required',return_value=False):
+            w.update_actions()
+            self.assertFalse(w.start_button.isEnabled())
+            self.assertTrue(self.state()['enabled'])
+            self.assertTrue(w.toggle_ear_return())
+            launch = request.call_args.args[1]
+            route.assert_not_called()
+            self.assertTrue(launch['monitor_only'])
+            self.assertNotIn('audio_sink',launch)
+            self.assertEqual(launch['settings']['output_key'],'phones')
+            self.assertEqual(launch['settings']['monitor_key'],'')
+            self.assertEqual(w.settings.output_key,'previous-output')
+            w.loading=False
+            self.running()
+            w.library_ear_return.handle(dict(event='state',state='running'))
+            self.assertTrue(self.state()['active'])
+            with patch.object(w.bridge,'send') as params:
+                w.commit_parameters()
+                self.assertEqual(params.call_args.args[0]['settings']['output_key'],'phones')
+                self.assertEqual(w.store.load().output_key,'previous-output')
+            with patch.object(w,'stop') as stop:
+                w.toggle_ear_return()
+                stop.assert_called_once()
+            w.library_ear_return.handle(dict(event='state',state='idle'))
+            self.assertFalse(w.library_ear_return.standalone_key)
+
     def test_library_button_sends_monitor_enable_and_waits_for_actual_ack(self):
         self.running()
         with patch.object(self.window.natural_mode, 'preferred_monitor', return_value='phones'), \

@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "updated_on": "2026-12-30",
-  "direction": "Original graphite and lime desktop audio workspace, approved by the project owner",
+  "updated_on": "2027-01-01",
+  "direction": "Graphite desktop workspace with a copper waveform, optional light theme and independent signal meter",
   "presentation": [
     "studio.html",
     "studio.css",
     "studio.js"
   ],
   "identity": "SonaFerry wave between two banks, original SVG, PNG and Windows icon",
-  "voice_art": "Original geometric SVGs derived from local audition envelopes, keyed by stable model ID; see data/voice-metadata.json",
+  "voice_art": "Abstract wave artwork for each library entry. The level meter shows live output. See data/voice-metadata.json.",
   "icons": "Lucide ISC, license retained in data/ui/Lucide-LICENSE.txt",
   "fonts": "Installed system fonts only",
   "runtime": "Real offline Qt WebChannel snapshots; no demo catalogue or simulated audio state",

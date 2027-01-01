@@ -13,9 +13,9 @@ import tempfile
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
-from .domain import app_root
+from .domain import app_root, user_root
 from .speaker_profile import FILTER_MODES
-from .voxmod_audio_descriptor import normalize_sink
+from .xvc_output import normalize_output
 
 
 class XvcBridge(QObject):
@@ -62,7 +62,8 @@ class XvcBridge(QObject):
         self._failure = ''
         self._stopped = None
 
-    def start(self, input_key, sink_spec, device_index=0, report_path=None, monitor_key=None, speaker_focus=False):
+    def start(self, input_key, sink_spec, device_index=0, report_path=None, monitor_key=None, speaker_focus=False,
+              reference_id=None, hum_filter='off'):
         """Start exactly one child, using explicit endpoints and no device changes."""
         if self.active or self.process.state() != QProcess.NotRunning:
             return False
@@ -77,7 +78,13 @@ class XvcBridge(QObject):
                 raise ValueError('声纹参数无效。')
             if monitor_key is not None and not self._valid_monitor_key(monitor_key):
                 raise ValueError('请选择有效的耳返播放设备')
-            spec = normalize_sink(sink_spec)
+            from .personal_voices import is_personal
+            if reference_id is not None and not is_personal(reference_id):
+                raise ValueError('参考录音标识无效。')
+            if hum_filter not in ('off','auto','50','60'):
+                raise ValueError('除电流声选项无效。')
+            self.personal_reference = bool(reference_id)
+            spec = normalize_output(sink_spec)
             if spec is None:
                 raise ValueError('请选择声域原生声卡线路')
             self._descriptor = tempfile.TemporaryDirectory(prefix='voxmod-xvc-')
@@ -85,6 +92,10 @@ class XvcBridge(QObject):
             sink_path.write_text(json.dumps(spec, ensure_ascii=False, allow_nan=False), encoding='utf-8')
             args = ['-I', '-B', '-u', str(self.script), '--input-key', input_key,
                     '--sink-json', str(sink_path), '--device-index', str(device_index), '--control-stdin']
+            if reference_id:
+                args += ['--reference-id', reference_id]
+            if hum_filter != 'off':
+                args += ['--hum-filter',hum_filter]
             if report_path is not None:
                 args += ['--report', str(Path(report_path))]
             if monitor_key is not None:
@@ -93,6 +104,7 @@ class XvcBridge(QObject):
                 args.append('--speaker-focus')
             environment = QProcessEnvironment.systemEnvironment()
             environment.insert('PYTHONIOENCODING', 'utf-8')
+            environment.insert('VOICE_STUDIO_USER_DATA', str(user_root().resolve()))
             for key in ('HF_HUB_OFFLINE', 'TRANSFORMERS_OFFLINE', 'HF_HUB_DISABLE_TELEMETRY'):
                 environment.insert(key, '1')
             self.process.setProcessEnvironment(environment)
@@ -159,14 +171,14 @@ class XvcBridge(QObject):
 
     def _startup_timeout(self):
         if self.active and self.state == 'loading':
-            self._failure = '自然女声启动超时，正在停止并释放资源'
+            self._failure = '参考音色启动超时，正在停止并释放资源'
             self.stop()
 
     def _force_kill(self):
         if self.active and self.process.state() != QProcess.NotRunning:
             self._forced = True
             if not self._failure:
-                self._failure = '自然女声进程未及时退出，已强制停止；请重新启动'
+                self._failure = '参考音色进程未及时退出，已强制停止；请重新启动'
             self.process.kill()
 
     def _stdout(self):
@@ -239,10 +251,11 @@ class XvcBridge(QObject):
             for prefix, translated in translations.items():
                 if text.startswith(prefix):
                     data['detail'] = text
-                    data['message'] = translated
+                    data['message'] = (translated.replace('自然女声','参考音色')
+                                       if getattr(self, 'personal_reference', False) else translated)
                     break
         elif event == 'error':
-            self._failure = str(data.get('message') or '自然女声推理失败')
+            self._failure = str(data.get('message') or '参考音色推理失败')
         elif event == 'monitor':
             if self._stop_requested or self._stopped is not None:
                 return
@@ -263,7 +276,7 @@ class XvcBridge(QObject):
 
     def _error(self, error):
         if error == QProcess.FailedToStart and self.active:
-            self._failure = '无法启动自然女声运行环境：' + self.process.errorString()
+            self._failure = '无法启动参考音色运行环境：' + self.process.errorString()
             self._complete(-1)
 
     def _finished(self, code, status):
@@ -280,7 +293,7 @@ class XvcBridge(QObject):
         cleanup = bool(self._stopped and self._stopped.get('cleanup_complete') is True and not self._forced)
         if not self._failure and (code != 0 or not cleanup or self._stopped.get('status') == 'error'):
             detail = self.stderr_tail.decode('utf-8', errors='replace').strip()[-1000:]
-            self._failure = '自然女声进程已退出，未完成正常停止确认' + ('：' + detail if detail else '')
+            self._failure = '参考音色进程已退出，未完成正常停止确认' + ('：' + detail if detail else '')
         self.active = False
         self._remove_descriptor()
         self._state('idle', cleanup_complete=cleanup, exit_code=code)

@@ -8,19 +8,19 @@
 | 名称 | 版本 | 许可 |
 | --- | --- | --- |
 | PySide6 / shiboken6 | 6.x | LGPL-3.0 |
-| cryptography | 50.0.2 | Apache-2.0 / BSD-3-Clause |
-| psutil | 7.2.2 | BSD-3-Clause |
+| cryptography | 42+ | Apache-2.0 / BSD-3-Clause |
+| psutil | 5.9+ | BSD-3-Clause |
 | Lucide icons | - | ISC |
 
-## Windows NVIDIA 主线
+## Windows 显卡版与轻量版
 
 - [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) 的派生代码保留 [engine/LICENSE](engine/LICENSE) 中的 MIT 版权声明。
-- [CUDA 运行依赖](requirements-worker-cuda.txt) 和 [客户端依赖](requirements.txt) 由使用者首次启动时安装，包含 PyTorch、TorchAudio、Transformers、NumPy、SciPy、librosa、FAISS、sounddevice、soundfile、SoXR、pycaw 和 comtypes。NVIDIA 二进制组件遵循各自许可。
+- [CUDA 运行依赖](requirements-worker-cuda.txt)、[Windows CPU 运行依赖](requirements-windows-cpu.txt)和[客户端依赖](requirements.txt) 由使用者首次启动时安装，包含 PyTorch、TorchAudio、Transformers、NumPy、SciPy、librosa、FAISS、sounddevice、soundfile、SoXR、pycaw 和 comtypes。NVIDIA 二进制组件遵循各自许可。
 - 缺少 Python 3.12 时，启动器从 [PyPI](https://pypi.org/project/uv/0.14.0/) 取得 [uv](https://github.com/astral-sh/uv)（MIT / Apache-2.0）并校验摘要，再由 uv 获取 Python。
 - [Bunga 与 Ariff](https://huggingface.co/fahmifauzi/rvc-malaysian-voices/tree/5ceac1c1dea37142f46cf7949a389e18a7ef4a96) 由 fahmifauzi 发布。上游模型卡标注 MIT。对应文件为 suara_wanita_2.pth 和 suara_lelaki_2.pth。基础文件来自 [RVC 模型仓库](https://huggingface.co/lj1995/VoiceConversionWebUI/tree/e6d0c1a17da07c33557852f9dfa2bd44cc75737d)。版本、原文件名、字节数与摘要见 [下载清单](data/windows-downloads.json)。这些权重独立下载。
 - RNNoise 许可见 [原文](data/native/RNNoise-LICENSE.txt)，构建信息见 [rnnoise-build.json](data/native/rnnoise-build.json)。GTCRN 许可见 [原文](data/denoise/GTCRN-MIT.txt)。
 
-## 兼容性参考（可选 CPU 组件）
+## 历史组件兼容性参考（旧版独立 CPU 环境）
 
 torch 2.10.0、torchaudio 2.10.0（BSD-3-Clause）、numpy 2.5.4（BSD-3-Clause）、
 librosa 0.11.0（ISC）、scikit-learn 1.10.0（BSD-3-Clause）、onnxruntime 1.23.2（MIT）、
@@ -53,9 +53,11 @@ filelock 4.6.1、markupsafe 3.0.4，其余同上。
 
 [音色资料](data/voice-metadata.json) 保留旧模型的身份与文件校验信息，用于识别用户已有的本机文件。原始归档名仅作为来源线索。未核实授权的旧音色权重、参考音频、个人录音和试听文件均不随公开版分发。
 
-## X-VC 自然女声实验
+## X-VC 参考录音转换组件
 
-Built with glm-4。
+Built with glm-4.
+
+此组件按需安装。声渡会从各发布方下载[固定版本的源码与模型](data/xvc-provenance.json)。用户添加的参考音频和 RVC 模型适用原始素材的使用条件，声渡的代码许可不会改变这些条件。请只导入可信且获得授权的素材。
 
 - X-VC 代码：MIT，Copyright (c) 2026 Jerrister Zheng；固定源码 `b11679abce9ab381263dafdf18c3478b9e8e8e70`。原许可全文见 `data/third-party/X-VC-MIT.txt`。
 - X-VC 发布模型：固定版本 `9e54747d8c4d1ef544b903e2300a4ba040dcc126`，其[原始模型卡](https://huggingface.co/chenxie95/X-VC/blob/9e54747d8c4d1ef544b903e2300a4ba040dcc126/README.md)标记为 MIT。其内嵌的 GLM 参数来源仍需保留以下独立条款。

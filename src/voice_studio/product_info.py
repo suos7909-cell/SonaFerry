@@ -4,7 +4,7 @@ import re
 import sys
 from pathlib import Path
 
-SOURCE_VERSION = '1.0.0'
+SOURCE_VERSION = '2.0.0'
 POLICY_VERSION = '2026-10-18'
 CLIENT_TEST_NOTICE = '客户端功能验收版：独立声卡尚未通过 Windows 驱动信任与实机验收，当前未开放安装。'
 

@@ -25,11 +25,11 @@ QLabel#section { font-size:16px; font-weight:600; }
 QLabel#eyebrow { font-size:11px; letter-spacing:2px; }
 QPushButton { padding:9px 14px; }
 QPushButton#nav { padding:13px 15px; }
-QPushButton#nav:checked { border-left:3px solid #D8F36A; }
+QPushButton#nav:checked { border-left:3px solid #FFA369; }
 QLineEdit, QComboBox, QTextEdit { min-height:22px; }
 QListWidget { background:transparent; border:0; }
-QListWidget::item { background:#191E1D; border:1px solid #323C37; border-radius:10px; padding:10px; }
-QListWidget::item:selected { background:#222B23; border:2px solid #D8F36A; }
+QListWidget::item { background:#1B1D23; border:1px solid #32353F; border-radius:10px; padding:10px; }
+QListWidget::item:selected { background:#3C2C24; border:2px solid #FFA369; }
 QProgressBar { max-height:7px; }
 """
 

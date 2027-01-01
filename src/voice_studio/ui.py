@@ -348,6 +348,13 @@ class MainWindow(QMainWindow):
             from .bridge import WorkerBridge
             from .runtime import RuntimeRegistry
             self.registry = RuntimeRegistry()
+            if not (self.store.root / 'settings.json').exists() and not self.local:
+                available = {c.id for c in self.registry.components if c.available}
+                if 'cuda13' not in available:
+                    self.settings.component = 'auto'
+                    if 'cpu' in available and not available.intersection({'cuda11','cuda12','directml'}):
+                        from .quality_settings import with_latency
+                        self.settings = with_latency(self.settings, 120)
             self.bridge = WorkerBridge(self)
         self.bridge.message.connect(self.on_worker)
         self.bridge.failed.connect(self.on_bridge_failed)
@@ -402,6 +409,8 @@ class MainWindow(QMainWindow):
         self.library_ear_return = LibraryEarReturn(self)
         from .speaker_focus_ui import SpeakerFocusController
         self.speaker_focus = SpeakerFocusController(self)
+        from .personal_ui import PersonalLibrary
+        self.personal = PersonalLibrary(self)
         self.startup_timer = QTimer(self)
         self.startup_timer.timeout.connect(self.update_startup_status)
         self.startup_timer.start(500)
@@ -591,6 +600,8 @@ class MainWindow(QMainWindow):
         self.denoise_strength.setToolTip('推荐 75%；低强度保留更多环境声，高强度抑制更多杂音。不能保证隔离所有背景人声。')
         tune.addWidget(self.pitch)
         tune.addWidget(self.formant)
+        self.index_rate = SliderRow("RVC 检索比例", 0, 100, self.settings.index_rate, factor=100)
+        tune.addWidget(self.index_rate)
         tune.addWidget(self.rms_mix)
         tune.addWidget(self.output_gain)
         tune.addWidget(self.denoise_strength)
@@ -609,6 +620,7 @@ class MainWindow(QMainWindow):
         self.content_context = QComboBox()
         self.content_context.setAccessibleName('咬字清晰度')
         self.content_context.addItem('短上下文 · 0.5 秒', .5)
+        self.content_context.addItem('均衡 · 1 秒', 1.)
         self.content_context.addItem('清晰优先 · 1.5 秒（推荐）', 1.5)
         self.select_content_context(self.settings.extra_time)
         self.content_context.setToolTip('清晰优先保留更多历史声音，帮助模型辨认字音；需要更多算力。'
@@ -638,12 +650,19 @@ class MainWindow(QMainWindow):
             tune.addWidget(self.noise_rack_panel)
         presets = QHBoxLayout()
         self.profile = QComboBox()
-        self.profile.addItem("游戏低延迟 · 自动适配", 0.16)
-        self.profile.addItem("200 ms 处理块 · 自动适配", 0.20)
-        self.profile.addItem("稳定 · 自动适配", 0.24)
-        self.profile.setToolTip("三个档位的初始音频块为 160 / 200 / 240 毫秒；启动测速后按负载自动适配，保留音色上下文。"
-                                "音频块和界面处理耗时均不是麦克风到游戏的实际端到端延迟。")
-        nearest = min(range(3), key=lambda i: abs(self.profile.itemData(i) - self.settings.block_time))
+        from .quality_settings import LATENCY_PROFILES
+        for ms, name, _, _, hint in LATENCY_PROFILES:
+            self.profile.addItem(f'{name} · {ms} ms', ms/1000)
+            self.profile.setItemData(self.profile.count()-1, hint, Qt.ToolTipRole)
+        self.profile.setToolTip("启动时根据负载自动调整音频块。实际通话延迟还受设备和缓冲影响。")
+        self.hum_filter = QComboBox()
+        self.hum_filter.setAccessibleName('除电流声')
+        for label_text, mode in [('自动识别 50 / 60 Hz','auto'), ('50 Hz · 中国等地区','50'),
+                                 ('60 Hz · 北美等地区','60'), ('关闭','off')]:
+            self.hum_filter.addItem(label_text, mode)
+        self.hum_filter.setCurrentIndex(self.hum_filter.findData(self.settings.hum_filter))
+        tune.addWidget(self.hum_filter)
+        nearest = min(range(self.profile.count()), key=lambda i: abs(self.profile.itemData(i) - self.settings.block_time))
         self.profile.setCurrentIndex(nearest)
         presets.addWidget(self.profile, 1)
         presets.addWidget(button("保存预设", self.save_preset))
@@ -764,11 +783,12 @@ class MainWindow(QMainWindow):
         columns.set_widgets([left_widget, right_widget])
         layout.addWidget(columns)
         layout.addStretch()
-        for item in [self.pitch.slider, self.formant.slider, self.rms_mix.slider, self.output_gain.slider, self.denoise_strength.slider]:
+        for item in [self.pitch.slider, self.formant.slider, self.index_rate.slider, self.rms_mix.slider, self.output_gain.slider, self.denoise_strength.slider]:
             item.valueChanged.connect(self.schedule_parameters)
         for item in [self.input_noise, self.output_noise]:
             item.toggled.connect(self.schedule_parameters)
-        self.profile.currentIndexChanged.connect(self.schedule_parameters)
+        self.profile.currentIndexChanged.connect(self.apply_latency_profile)
+        self.hum_filter.currentIndexChanged.connect(self.apply_hum_filter)
         self.pitch_protection.currentIndexChanged.connect(self.schedule_parameters)
         self.content_context.currentIndexChanged.connect(self.schedule_parameters)
         self.tail_protection.toggled.connect(self.schedule_parameters)
@@ -1021,12 +1041,18 @@ class MainWindow(QMainWindow):
                 self.show_error("正在停止当前音色，随后切换到“" + model.name + "”；切换后点击开始变声。")
             self.show_page(0)
             return
-        if getattr(self, 'natural_mode', None) and self.natural_mode.selected:
-            self.natural_mode.choose('library')
+        if self.probing or self.resource_dialog is not None or self.device_scenes.state['busy']:
+            raise ValueError('请等待设备检测或资源准备完成，再切换音色。')
+        changed = self.selected.id != model.id
         self.selected = model
         self.settings.model_id = model.id
-        if not (model.index and Path(model.index).is_file()):
+        if getattr(self, 'natural_mode', None) and (self.natural_mode.selected or model.version == 'xvc'):
+            self.natural_mode.choose('natural' if model.version == 'xvc' else 'library')
+        if not self.has_voice_index():
             self.settings.index_rate = 0
+        elif changed:
+            self.settings.index_rate = .35
+        self.index_rate.set_value(self.settings.index_rate)
         self.store.save(self.settings)
         self.refresh_selected()
         if self.cloud:
@@ -1322,8 +1348,16 @@ class MainWindow(QMainWindow):
         if self.preview_playing and self.preview_model_id == model.id:
             self.stop_preview()
             return
-        path=app_root()/'data/previews'/(model.preview or '')
-        if not model.preview or not path.is_file():
+        if model.version == 'xvc':
+            from .personal_voices import load_reference
+            try:
+                path = load_reference(model.id)
+            except (OSError,ValueError) as exc:
+                self.preview_failed(str(exc))
+                return
+        else:
+            path = app_root()/'data/previews'/(model.preview or '')
+        if not path.is_file():
             self.model_status.setText('此音色试听暂未准备完成。')
             return
         try:
@@ -1705,7 +1739,7 @@ class MainWindow(QMainWindow):
             self.last_audio_health = {key: data[key] for key in (
                 'stage_timings_ms', 'rvc_stage_host_ms', 'stream_recovery', 'output_levels', 'model_context',
                 'processing_timings', 'input_queue_wait_ms', 'input_block_age_ms', 'block_ms',
-                'underruns', 'dropped', 'audio_status', 'pipeline_latency',
+                'underruns', 'dropped', 'audio_status', 'pipeline_latency', 'monitor_underruns', 'infer_ms',
                 'f0_calibration', 'f0_analysis', 'speaker_focus') if key in data}
         elif event == 'error' and isinstance(data.get('stream_recovery'), dict):
             self.last_audio_health = {**getattr(self, 'last_audio_health', {}),
@@ -2538,13 +2572,16 @@ class MainWindow(QMainWindow):
         preparing = getattr(self, 'resource_dialog', None) is not None
         needs_resources = self.runtime_resources_required()
         scene_busy = hasattr(self, 'device_scenes') and self.device_scenes.state['busy']
-        active = self.running or self.loading or self.stopping or self.probing or self.route_checking or preparing or scene_busy
+        importing = bool(getattr(getattr(self, 'personal', None), 'busy', False))
+        active = self.running or self.loading or self.stopping or self.probing or self.route_checking or preparing or scene_busy or importing
         tuning_ready = not (self.loading or self.stopping or self.route_checking or preparing or scene_busy)
         self.rms_mix.setEnabled(self.entitlements.feature('advanced_tuning') and tuning_ready)
         self.output_gain.setEnabled(tuning_ready)
         self.pitch_protection.setEnabled(not active)
         self.tail_protection.setEnabled(not active)
         self.content_context.setEnabled(not active)
+        self.hum_filter.setEnabled(not (active or self.cloud or self.local))
+        self.index_rate.setEnabled(tuning_ready and self.has_voice_index())
         if self.noise_rack_panel is not None:
             self.noise_rack_panel.select_input(self.settings.input_key)
             self.noise_rack_panel.set_state(self.running, self.input_noise.isChecked(),
@@ -2627,6 +2664,27 @@ class MainWindow(QMainWindow):
             index = self.content_context.count()-1
         self.content_context.setCurrentIndex(index)
 
+    def has_voice_index(self):
+        return bool(not (self.cloud or self.local) and self.selected.index
+                    and Path(self.selected.index).is_file()
+                    and self.entitlements.feature('advanced_tuning'))
+
+    def apply_latency_profile(self):
+        if self.syncing or not self.profile.isEnabled():
+            return
+        from .quality_settings import with_latency
+        value = with_latency(self.settings, round(self.profile.currentData()*1000))
+        self.settings.crossfade_time = value.crossfade_time
+        self.select_content_context(value.extra_time)
+        self.parameter_timer.stop()
+        self.commit_parameters()
+
+    def apply_hum_filter(self):
+        if self.syncing or not self.hum_filter.isEnabled():
+            return
+        self.settings.hum_filter = self.hum_filter.currentData()
+        self.store.save(self.settings)
+
     def collect_settings(self):
         self.normalize_free_denoise()
         self.settings.pitch = self.pitch.value()
@@ -2636,7 +2694,8 @@ class MainWindow(QMainWindow):
         self.settings.pitch_protection = self.pitch_protection.currentData()
         self.settings.tail_protection = self.tail_protection.isChecked()
         self.settings.extra_time = self.content_context.currentData()
-        self.settings.index_rate = 0
+        self.settings.index_rate = self.index_rate.value() if self.has_voice_index() else 0
+        self.settings.hum_filter = self.hum_filter.currentData()
         self.settings.denoise_strength = self.denoise_strength.value()/100
         self.settings.input_denoise = self.input_noise.isChecked()
         self.settings.output_denoise = self.output_noise.isChecked()
@@ -2647,6 +2706,13 @@ class MainWindow(QMainWindow):
         if not self.syncing:
             self.parameter_timer.start(180)
 
+    def active_runtime_settings(self):
+        values = runtime_settings(self.settings, include_output_gain=not (self.cloud or self.local),
+                                  include_quality_controls=not (self.cloud or self.local))
+        if self.library_ear_return.standalone_key:
+            values.update(output_key=self.library_ear_return.standalone_key, monitor_key='')
+        return values
+
     def commit_parameters(self):
         if getattr(self, 'natural_mode', None) and self.natural_mode.selected:
             return
@@ -2655,7 +2721,7 @@ class MainWindow(QMainWindow):
         try:
             self.store.save(self.collect_settings())
             if self.running:
-                self.bridge.send({"command": "parameters", "settings": runtime_settings(self.settings, include_output_gain=not (self.cloud or self.local), include_quality_controls=not (self.cloud or self.local))})
+                self.bridge.send({"command": "parameters", "settings": self.active_runtime_settings()})
             self.update_actions()
         except Exception as exc:
             self.show_error(str(exc))
@@ -2677,7 +2743,7 @@ class MainWindow(QMainWindow):
     def reset_tuning(self):
         self.pitch.set_value(0)
         self.formant.set_value(0)
-        self.settings.index_rate = 0
+        self.index_rate.set_value(.35 if self.has_voice_index() else 0)
         self.denoise_strength.set_value(75)
         self.settings.rms_mix_rate = 1
         self.rms_mix.set_value(1)
@@ -2700,6 +2766,14 @@ class MainWindow(QMainWindow):
         if direction not in choices:
             raise ValueError('变声方向无效。')
         model_id, pitch = choices[direction]
+        from .personal_voices import is_personal
+        if is_personal(self.selected.id):
+            if self.selected.version == 'xvc':
+                raise ValueError('参考音色会自动适配音高。')
+            model_id = self.selected.id
+            pitch = {'male_to_female': 10, 'female_to_male': -10, 'original_pitch': 0}[direction]
+            if not self.model_ready(self.selected):
+                raise ValueError('导入模型已移除，请重新添加。')
         model = next((m for m in self.models if m.id == model_id), None)
         if (model is None or not self.model_ready(model)) and not self.cloud:
             starter = {'male_to_female': ('rvc_0b26f0d3050200b28f36', 10),
@@ -2709,31 +2783,41 @@ class MainWindow(QMainWindow):
         if model is None or not self.model_ready(model) or not self.entitlements.model(model_id):
             raise ValueError('推荐音色尚未准备，请先在音色库导入对应模型。')
         from dataclasses import replace
-        value = replace(self.collect_settings(), model_id=model_id, pitch=pitch)
+        value = replace(self.collect_settings(), model_id=model_id, pitch=pitch,
+                        index_rate=self.index_rate.value() if model.index and Path(model.index).is_file() else 0)
         value.validate(self.entitlements)
         self.store.save(value)
         self.parameter_timer.stop()
         self.stop_preview()
         self.settings, self.selected = value, model
+        if self.natural_mode.selected:
+            self.natural_mode.choose('library')
         self.syncing = True
         try:
             self.pitch.set_value(pitch)
+            self.index_rate.set_value(value.index_rate)
         finally:
             self.syncing = False
         self.refresh_selected()
         self.show_page(0)
         self.action_note.setText(f'已选择 {model.name}，音调 {pitch:+g} 半音。请按自己的原声微调；这只是变声起点。')
 
-    def apply_workstation_quality(self):
+    def apply_workstation_quality(self, *, lightweight=False):
         if (self.running or self.loading or self.stopping or self.probing or self.route_checking
                 or self.resource_dialog is not None):
-            raise ValueError('请先停止变声并完成检测，再应用效果优先设置。')
+            raise ValueError('请先停止变声并完成检测，再应用性能设置。')
         if self.cloud or self.local:
             raise ValueError('当前推理内核不支持本地效果优先设置。')
         # An explicit CUDA choice must be ready; never silently select CPU.
-        self.registry.select('cuda13', [a['name'] for a in self.accelerators])
-        from .quality_settings import workstation_settings
-        value = workstation_settings(self.collect_settings())
+        self.registry.select('auto' if lightweight else 'cuda13', [a['name'] for a in self.accelerators])
+        from .quality_settings import workstation_settings, with_latency
+        if lightweight:
+            from dataclasses import replace
+            base = replace(self.collect_settings(), component='auto', device_index=-1,
+                           inference_precision='float32')
+            value = with_latency(base, 120)
+        else:
+            value = workstation_settings(self.collect_settings())
         self.store.save(value)
         self.parameter_timer.stop()
         self.settings = value
@@ -2746,9 +2830,14 @@ class MainWindow(QMainWindow):
             self.syncing = False
         self.populate_accelerators()
         self.update_actions()
-        self.action_note.setText('已应用效果优先：NVIDIA CUDA、FP32 全精度、1.5 秒语音上下文、RMVPE。原音色、音调和音频线路保持原选择。')
+        if lightweight:
+            self.action_note.setText('已启用自动选择和轻量档。原音色、音调与音频线路保持不变。')
+        else:
+            self.action_note.setText('已启用 NVIDIA CUDA、FP32 全精度、1.5 秒语音上下文和 RMVPE。原音色、音调与音频线路保持不变。')
 
     def toggle_start(self):
+        if getattr(getattr(self, 'personal', None), 'busy', False):
+            return
         if getattr(getattr(self, 'speaker_focus', None), 'busy', False):
             return
         if hasattr(self, 'device_scenes') and self.device_scenes.state['busy']:
@@ -2856,16 +2945,20 @@ class MainWindow(QMainWindow):
             self.last_run_error = ''
             require_model(self.entitlements, self.selected)
             selected_input = self.selected_audio_device(self.mic, 'input')
-            if self.requires_independent_feed:
+            standalone = self.library_ear_return.standalone_key
+            if standalone:
+                if not self.library_ear_return.can_listen_locally():
+                    raise ValueError('本机耳返需要已确认的实体麦克风。')
+            elif self.requires_independent_feed:
                 if not self.feed_route_ready():
                     raise ValueError('声域独立线路未就绪，请在线路配置中检测并选用声域虚拟麦。')
                 if not self.selectable_input(selected_input):
                     raise ValueError('声域独立线路需要使用已确认的实体麦克风。')
-            if selected_input is None or (self.audio_sink is None and self.selected_audio_device(self.output, 'output') is None):
+            if selected_input is None or (not standalone and self.audio_sink is None and self.selected_audio_device(self.output, 'output') is None):
                 raise ValueError('所选音频设备当前不可用，请重新连接或明确选择设备后再开始。')
-            if self.audio_sink is not None and not self.feed_route_ready():
+            if not standalone and self.audio_sink is not None and not self.feed_route_ready():
                 raise ValueError('当前组件或独立声卡线路不支持 Feed，请更新组件并重新检测；没有改用其他播放设备。')
-            if self.settings.route_mode in ('voicemeeter', 'cable') and not self.cloud:
+            if not standalone and self.settings.route_mode in ('voicemeeter', 'cable') and not self.cloud:
                 if self.audio_sink is not None or not self.selectable_input(selected_input):
                     raise ValueError('第三方声卡方案需要已核验的实体麦克风与匹配的虚拟输出，请重新配置。')
             self.collect_settings()
@@ -2880,7 +2973,7 @@ class MainWindow(QMainWindow):
             self.startup_started = time.monotonic()
             self.startup_message = "正在建立加密音频连接" if self.cloud else "正在启动本地推理进程"
             self.update_actions()
-            request = {"command": "start", "settings": runtime_settings(self.settings, include_output_gain=not (self.cloud or self.local), include_quality_controls=not (self.cloud or self.local))}
+            request = {"command": "start", "settings": self.active_runtime_settings()}
             if not (self.cloud or self.local):
                 request['runtime_component'] = component.id
                 request['gpu_activity_diagnostics'] = self.gpu_activity_diagnostics.isChecked()
@@ -2893,7 +2986,9 @@ class MainWindow(QMainWindow):
                         and not getattr(component, 'source_development', False) and not external_compat):
                     raise ValueError('环境降噪增强需要本版内置的测试组件')
                 request['noise_rack'] = self.noise_rack_panel.payload()
-            if self.audio_sink is not None:
+            if standalone:
+                request['monitor_only'] = True
+            elif self.audio_sink is not None:
                 from .route_adapters import normalize_feed_sink
                 request['audio_sink'] = normalize_feed_sink(self.audio_sink)
             if not self.cloud:
@@ -3008,6 +3103,8 @@ class MainWindow(QMainWindow):
             if not self.entitlements.model(model.id):
                 raise PermissionError("预设中的音色无法使用")
             self.settings, self.selected = value, model
+            if self.natural_mode.selected or model.version == 'xvc':
+                self.natural_mode.choose('natural' if model.version == 'xvc' else 'library')
             self.syncing = True
             self.pitch.set_value(value.pitch)
             self.formant.set_value(value.formant)
@@ -3016,11 +3113,14 @@ class MainWindow(QMainWindow):
             self.pitch_protection.setCurrentIndex(max(0, self.pitch_protection.findData(value.pitch_protection)))
             self.tail_protection.setChecked(value.tail_protection)
             self.select_content_context(value.extra_time)
-            self.settings.index_rate = 0
+            if not self.has_voice_index():
+                self.settings.index_rate = 0
+            self.index_rate.set_value(self.settings.index_rate)
+            self.hum_filter.setCurrentIndex(self.hum_filter.findData(value.hum_filter))
             self.denoise_strength.set_value(value.denoise_strength*100)
             self.input_noise.setChecked(value.input_denoise)
             self.output_noise.setChecked(value.output_denoise)
-            self.profile.setCurrentIndex(min(range(3), key=lambda i: abs(self.profile.itemData(i) - value.block_time)))
+            self.profile.setCurrentIndex(min(range(self.profile.count()), key=lambda i: abs(self.profile.itemData(i) - value.block_time)))
             self.component_choice.setCurrentIndex(max(0, self.component_choice.findData(value.component)))
             self.hostapi.setCurrentText(value.hostapi)
             self.syncing = False
@@ -3159,6 +3259,10 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         self.stop_preview()
+        if getattr(getattr(self, 'personal', None), 'busy', False):
+            self.personal.child.finished.connect(self.close)
+            event.ignore()
+            return
         if getattr(self, 'speaker_focus', None) and not self.speaker_focus.close():
             self.speaker_focus.child.finished.connect(self.close)
             event.ignore()

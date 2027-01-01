@@ -71,5 +71,8 @@ def attach_directory(directory, models, root=None, progress=None):
 
 
 def verify_model(model):
+    from .personal_voices import is_personal, verify_personal_model
+    if is_personal(model.id):
+        return verify_personal_model(model)
     if model.sha256 and (Path(model.weights).stat().st_size != model.size_bytes or digest(Path(model.weights)) != model.sha256):
         raise ValueError("模型文件校验失败，请重新定位或下载；未加载该模型")

@@ -24,20 +24,20 @@ ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 def svg_source(*, tile: bool = False, small: bool = False) -> str:
     """Signal between two banks."""
     background = ('<rect x="3" y="3" width="122" height="122" rx="31" '
-                  'fill="#101313" stroke="#354034" stroke-width="2"/>') if tile else ""
+                  'fill="#101115" stroke="#393A43" stroke-width="2"/>') if tile else ""
     # The uninterrupted signal is also the silhouette. At tiny sizes, omit the
-    # folded facet so its two adjacent lime shapes cannot become visual noise.
-    fold = '' if small else '<path d="M28 89 H46 M83 32 H101" stroke="#ACC64E" stroke-linecap="butt"/>'
+    # folded facet so its two adjacent copper strokes cannot become visual noise.
+    fold = '' if small else '<path d="M28 89 H46 M83 32 H101" stroke="#D67844" stroke-linecap="butt"/>'
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
   <title id="title">SonaFerry</title>
   <desc id="desc">SonaFerry signal crossing a pair of banks.</desc>
   {background}
-  <g fill="none" stroke="#D8F36A" stroke-width="14" stroke-linecap="square" stroke-linejoin="round">
+  <g fill="none" stroke="#FFA369" stroke-width="14" stroke-linecap="square" stroke-linejoin="round">
     <path d="M19 67 Q30 67 36 51 L44 32 Q49 21 55 42 L70 88 Q76 111 82 91 L91 68 Q96 56 109 56"/>
     {fold}
   </g>
 </svg>
-'''
+'''.replace('\n  \n', '\n\n')
 
 
 def render(source: str, size: int) -> QImage:
@@ -81,7 +81,7 @@ def write_ico(path: Path) -> None:
 def preview(path: Path) -> None:
     """A repeatable visual review sheet with actual pixel-size icon samples."""
     image = QImage(1440, 800, QImage.Format.Format_ARGB32_Premultiplied)
-    image.fill(QColor("#101313"))
+    image.fill(QColor("#101115"))
     painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
@@ -90,25 +90,25 @@ def preview(path: Path) -> None:
         painter.setPen(QColor(color))
         painter.drawText(x, y, content)
 
-    painter.fillRect(44, 44, 1352, 432, QColor("#191E1D"))
+    painter.fillRect(44, 44, 1352, 432, QColor("#1C1D23"))
     painter.drawImage(QRectF(76, 93, 300, 300), render(svg_source(), 512))
-    text(422, 240, "SonaFerry", 72, "#F1F4ED", QFont.Weight.DemiBold)
-    text(428, 291, "声渡 · VOICE STUDIO", 19, "#D8F36A", QFont.Weight.Medium)
-    text(428, 345, "让声音自由表达", 22, "#A4ADA6")
-    text(91, 440, "01 / SONAFERRY  /  声渡", 12, "#A4ADA6")
+    text(422, 240, "SonaFerry", 72, "#F4F3F5", QFont.Weight.DemiBold)
+    text(428, 291, "声渡 · VOICE STUDIO", 19, "#FFA369", QFont.Weight.Medium)
+    text(428, 345, "让声音自由表达", 22, "#A6A9B7")
+    text(91, 440, "01 / SONAFERRY  /  声渡", 12, "#A6A9B7")
 
     painter.fillRect(44, 500, 650, 256, QColor("#F5F4EE"))
     painter.drawImage(QRectF(77, 550, 144, 144), render(svg_source(tile=True), 256))
-    text(249, 605, "SonaFerry", 33, "#202720", QFont.Weight.DemiBold)
-    text(252, 646, "让声音自由表达", 15, "#626D62")
-    text(79, 730, "02 / WARM NEUTRAL", 11, "#626D62")
+    text(249, 605, "SonaFerry", 33, "#20212A", QFont.Weight.DemiBold)
+    text(252, 646, "让声音自由表达", 15, "#686977")
+    text(79, 730, "02 / WARM NEUTRAL", 11, "#686977")
 
-    text(740, 542, "03 / WINDOWS + TRAY", 12, "#A4ADA6")
+    text(740, 542, "03 / WINDOWS + TRAY", 12, "#A6A9B7")
     x = 748
     for size in (16, 24, 32, 48, 64, 128):
         painter.drawImage(x, 574 + (128 - size) // 2,
                           render(svg_source(tile=True, small=size <= 32), size))
-        text(x, 738, str(size), 11, "#A4ADA6")
+        text(x, 738, str(size), 11, "#A6A9B7")
         x += size + 24
     painter.end()
     path.write_bytes(png_bytes(image))

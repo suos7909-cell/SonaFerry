@@ -4,8 +4,12 @@ cd /d "%~dp0" || exit /b 1
 set "PYTHONUTF8=1"
 set "PYTHONNOUSERSITE=1"
 set "VOICE_STUDIO_USER_DATA=%LOCALAPPDATA%\SonaFerry"
-echo SonaFerry 1.0.0 - Windows x64
+echo SonaFerry 2.0.0 - Windows x64
 if exist ".venv\Scripts\python.exe" goto setup
+for %%A in (%*) do if /i "%%~A"=="--check" (
+  echo Offline check requires an installed environment.
+  exit /b 1
+)
 echo First start needs Internet access and several GB of disk space.
 py -3.12 -c "import sys;sys.exit(sys.maxsize < 2**32)" >nul 2>&1
 if not errorlevel 1 (

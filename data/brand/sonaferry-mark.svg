@@ -2,8 +2,8 @@
   <title id="title">SonaFerry</title>
   <desc id="desc">SonaFerry signal crossing a pair of banks.</desc>
 
-  <g fill="none" stroke="#D8F36A" stroke-width="14" stroke-linecap="square" stroke-linejoin="round">
+  <g fill="none" stroke="#FFA369" stroke-width="14" stroke-linecap="square" stroke-linejoin="round">
     <path d="M19 67 Q30 67 36 51 L44 32 Q49 21 55 42 L70 88 Q76 111 82 91 L91 68 Q96 56 109 56"/>
-    <path d="M28 89 H46 M83 32 H101" stroke="#ACC64E" stroke-linecap="butt"/>
+    <path d="M28 89 H46 M83 32 H101" stroke="#D67844" stroke-linecap="butt"/>
   </g>
 </svg>

@@ -202,6 +202,38 @@ class StudioBridgeTests(unittest.TestCase):
         self.assertEqual(w.pitch.value(), 0)
         self.assertEqual(w.selected.id, 'free_male')
 
+    def test_import_error_is_retryable_without_closing_window(self):
+        w = self.window
+        w.personal.files['reference'] = Path(__file__)
+        self.bridge.dispatch(json.dumps(dict(action='personal', operation='import', kind='reference',
+                                             gender='female', consent=True, name='<bad>')))
+        self.assertEqual(w.personal.phase, 'error')
+        self.assertIn('名称', w.personal.message)
+        self.assertTrue(w.personal.available())
+        self.assertEqual(w.personal.files['reference'], Path(__file__))
+
+    def test_personal_rvc_direction_keeps_imported_voice(self):
+        w = self.window
+        own = replace(w.selected, id='local_' + '4'*32, version='v2', weights=__file__)
+        w.models.append(own)
+        w.select_model(own)
+        for direction, pitch in [('male_to_female', 10), ('female_to_male', -10), ('original_pitch', 0)]:
+            self.bridge._dispatch(dict(action='voice_direction', value=direction))
+            self.assertEqual((w.selected.id, w.pitch.value()), (own.id, pitch))
+
+    def test_lightweight_preset_recovers_unavailable_gpu_and_preserves_routes(self):
+        w = self.window
+        old = w.selected.id, w.settings.input_key, w.settings.monitor_key, w.settings.output_key
+        with patch.object(w.registry, 'select') as select:
+            self.bridge._dispatch(dict(action='lightweight_quality'))
+            self.assertEqual(select.call_args.args[0], 'auto')
+        saved = w.store.load()
+        self.assertEqual((saved.component, saved.block_time, saved.extra_time), ('auto', .12, .5))
+        self.assertEqual((saved.model_id,saved.input_key,saved.monitor_key,saved.output_key),old)
+        w.select_content_context(1.5)
+        self.bridge._dispatch(dict(action='combo',key='profile',value=w.profile.currentIndex()))
+        self.assertEqual(w.content_context.currentData(), .5)
+
     def test_public_starter_voices_support_both_directions(self):
         w = self.window
         w.models = [replace(m, weights=__file__) for m in w.models
@@ -221,6 +253,91 @@ class StudioBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, '音色'):
             self.bridge._dispatch({'action': 'voice_direction', 'value': 'male_to_female'})
         self.assertEqual(before, (w.selected.id, w.pitch.value()))
+
+    def test_private_import_uses_native_paths_and_actual_isolated_worker(self):
+        import numpy as np
+        import soundfile as sf
+        import time
+        source = Path(self.temp.name)/'授权女声.wav'
+        x = np.arange(64000)/16000
+        sf.write(source,.12*np.sin(2*np.pi*212*x+.4*np.cos(6*x)),16000)
+        w = self.window
+        def send(operation,**options):
+            self.bridge._dispatch(dict(action='personal',operation=operation,**options))
+        with self.assertRaises(ValueError):
+            send('import',source=str(source),name='外部',gender='female',consent=True)
+        with patch('PySide6.QtWidgets.QFileDialog.getOpenFileName',return_value=(str(source),'WAV')):
+            send('pick', key='reference')
+        state = self.bridge.snapshot()['personal']
+        self.assertEqual(state['reference'],source.name)
+        self.assertNotIn(str(source.parent),json.dumps(state,ensure_ascii=False))
+        with self.assertRaises(ValueError):
+            send('import',kind='reference',name='外部',gender='female',consent=False)
+        send('import',kind='reference',name='普通话参考',gender='female',consent=True)
+        self.assertTrue(w.personal.busy)
+        with self.assertRaises(ValueError):
+            self.bridge._dispatch(dict(action='run'))
+        end=time.monotonic()+20
+        while w.personal.busy and time.monotonic()<end:
+            self.app.processEvents()
+            time.sleep(.01)
+        view=self.bridge.snapshot()
+        self.assertEqual(view['personal']['phase'],'done',view['personal'])
+        self.assertTrue(w.natural_mode.selected)
+        self.assertEqual(w.selected.name,'普通话参考')
+        self.assertEqual(w.store.load().model_id,w.selected.id)
+        item=next(v for v in view['voices'] if v['id']==w.selected.id)
+        self.assertTrue(item['personal'])
+        self.assertEqual(item['kind'],'reference')
+        self.assertTrue(item['preview_available'])
+        self.assertNotIn(str(source.parent),json.dumps(item,ensure_ascii=False))
+        self.prepare_preview()
+        self.bridge._dispatch({'action':'preview','id':item['id']})
+        self.assertTrue(w._preview_player.plays)
+        with self.assertRaises(ValueError):
+            send('remove',id=item['id'])
+        send('remove',id=item['id'],confirm=True)
+        self.assertTrue(source.is_file())
+        self.assertFalse(w.natural_mode.selected)
+        self.assertNotEqual(w.selected.id,item['id'])
+        self.assertNotIn(item['id'],[m.id for m in w.models])
+
+    def test_latency_dial_changes_processing_and_telemetry_tracks_actual_block(self):
+        w = self.window
+        profiles = self.bridge.snapshot()['combos']['profile']
+        self.assertEqual(len(profiles['options']), 6)
+        self.bridge._dispatch(dict(action='combo',key='profile',value=1))
+        w.commit_parameters()
+        value = w.store.load()
+        self.assertEqual((value.block_time, value.extra_time, value.crossfade_time), (.12,.5,.03))
+        self.bridge._dispatch(dict(action='combo',key='hum_filter',value=2))
+        w.commit_parameters()
+        self.assertEqual(w.store.load().hum_filter, '60')
+        w.last_audio_health = dict(infer_ms=65.4, block_ms=160, underruns=3, dropped=4,
+                                   monitor_underruns=1, input_key='private')
+        self.assertEqual(self.bridge.snapshot()['quality']['block_ms'], 120)
+        w.running = True
+        state = self.bridge.snapshot()['quality']
+        self.assertEqual((state['block_ms'], state['infer_ms'], state['underruns'],
+                          state['dropped'], state['monitor_underruns']), (160,65.4,3,4,1))
+        self.assertNotIn('input_key', state)
+        w.update_actions()
+        for key in ('profile','hum_filter'):
+            with self.assertRaises(ValueError):
+                self.bridge._dispatch(dict(action='combo',key=key,value=0))
+
+    def test_index_is_adjustable_only_for_models_with_an_index(self):
+        w = self.window
+        model = replace(w.selected, weights=__file__, index=__file__, id='indexed')
+        w.select_model(model)
+        self.assertEqual(w.collect_settings().index_rate, .35)
+        self.bridge._dispatch(dict(action='slider',key='index_rate',value=.62))
+        w.commit_parameters()
+        self.assertEqual(w.store.load().index_rate, .62)
+        w.select_model(replace(model, id='not-indexed',index=None))
+        self.assertEqual(w.collect_settings().index_rate, 0)
+        with self.assertRaises(ValueError):
+            self.bridge._dispatch(dict(action='slider',key='index_rate',value=.7))
 
     def test_workstation_quality_preserves_the_selected_voice_pitch_and_audio_route(self):
         w = self.window

@@ -1,4 +1,3 @@
-import traceback
 import os
 from pathlib import Path
 from time import perf_counter as ttime
@@ -13,7 +12,7 @@ import torch.nn.functional as F
 from torchaudio.transforms import Resample
 
 from infer.hubert import extract_hubert_features, load_hubert_model
-from infer.retrieval import retrieval_weights
+from infer.rvc_index import load_feature_index, retrieve
 from infer.pitch_quality import soft_pitch_ceiling, protect_unvoiced_features
 from i18n.i18n import I18nAuto
 from tools.cuda_graph import run_cuda_graph
@@ -81,6 +80,11 @@ def printt(strr, *args):
 
 
 def get_synthesizer(pth_path, device=torch.device("cpu")):
+    cpt = torch.load(pth_path, map_location=torch.device("cpu"), weights_only=True)
+    return build_synthesizer(cpt, device)
+
+
+def build_synthesizer(cpt, device, *, strict=False):
     from infer.module.models import (
         SynthesizerTrnMs256NSFsid,
         SynthesizerTrnMs256NSFsid_nono,
@@ -88,7 +92,6 @@ def get_synthesizer(pth_path, device=torch.device("cpu")):
         SynthesizerTrnMs768NSFsid_nono,
     )
 
-    cpt = torch.load(pth_path, map_location=torch.device("cpu"), weights_only=True)
     cpt["config"][-3] = cpt["weight"]["emb_g.weight"].shape[0]
     if_f0 = cpt.get("f0", 1)
     version = cpt.get("version", "v1")
@@ -102,8 +105,10 @@ def get_synthesizer(pth_path, device=torch.device("cpu")):
             net_g = SynthesizerTrnMs768NSFsid(*cpt["config"], is_half=False)
         else:
             net_g = SynthesizerTrnMs768NSFsid_nono(*cpt["config"])
+    else:
+        raise ValueError("当前仅支持 RVC v1 和 v2 模型。")
     del net_g.enc_q
-    net_g.load_state_dict(cpt["weight"], strict=False)
+    net_g.load_state_dict(cpt["weight"], strict=strict)
     net_g = net_g.float()
     net_g.eval()
     net_g.remove_weight_norm()
@@ -139,14 +144,9 @@ class RVC:
             self.f0_mel_min = 1127 * np.log(1 + self.f0_min / 700)
             self.f0_mel_max = 1127 * np.log(1 + self.f0_max / 700)
             self.is_half = config.is_half
-            if index_rate != 0:
-                import faiss
-                self.index = faiss.read_index(index_path)
-                self.big_npy = self.index.reconstruct_n(0, self.index.ntotal)
-                printt(i18n("已启用索引检索"))
             self.pth_path = pth_path
             self.index_path = index_path
-            self.index_rate = index_rate
+            self.index_rate = 0.
             # DirectML RMVPE returns a tiny CPU F0 vector. Quantization and
             # history maintenance on the GPU would dispatch many small kernels
             # and then copy them again for the next block. Upload only the
@@ -191,6 +191,11 @@ class RVC:
                 self.is_half = last_rvc.is_half
                 self.net_g = last_rvc.net_g
 
+            if (last_rvc is not None and getattr(last_rvc, "index_path", None) == self.index_path
+                    and last_rvc.pth_path == self.pth_path and hasattr(last_rvc, "index")):
+                self.index, self.big_npy = last_rvc.index, last_rvc.big_npy
+            self.change_index_rate(index_rate)
+
             if (last_rvc is not None and hasattr(last_rvc, "model_rmvpe") and
                     getattr(last_rvc, '_rmvpe_backend_key', None) ==
                     _f0_backend_key(config, self.device, 'rmvpe', self.is_half)):
@@ -211,11 +216,9 @@ class RVC:
         self.formant_shift = new_formant
 
     def change_index_rate(self, new_index_rate):
-        if new_index_rate != 0 and self.index_rate == 0:
-            import faiss
-            new_index = faiss.read_index(self.index_path)
-            new_vectors = new_index.reconstruct_n(0, new_index.ntotal)
-            self.index, self.big_npy = new_index, new_vectors
+        if new_index_rate and not hasattr(self, "index"):
+            self.index, self.big_npy = load_feature_index(
+                self.index_path, 256 if self.version == "v1" else 768)
             printt(i18n("已启用索引检索"))
         self.index_rate = new_index_rate
 
@@ -328,32 +331,12 @@ class RVC:
         t2 = ttime()
         original_feats = (feats.clone() if self.if_f0 == 1 and self.index_rate != 0
                           and hasattr(self, 'index') else None)
-        try:
-            if hasattr(self, "index") and self.index_rate != 0:
-                npy = feats[0][skip_head // 2 :].cpu().numpy().astype("float32")
-                score, ix = self.index.search(npy, k=8)
-                if (ix >= 0).all():
-                    weight = retrieval_weights(score)
-                    npy = np.sum(
-                        self.big_npy[ix] * np.expand_dims(weight, axis=2), axis=1
-                    )
-                    if self.config.is_half:
-                        npy = npy.astype("float16")
-                    feats[0][skip_head // 2 :] = (
-                        torch.from_numpy(npy).unsqueeze(0).to(self.device)
-                        * self.index_rate
-                        + (1 - self.index_rate) * feats[0][skip_head // 2 :]
-                    )
-                else:
-                    printt(
-                        i18n("索引无效：必须使用added_xxxx.index，不能使用trained_xxxx.index")
-                    )
-            else:
-                if report_status:
-                    printt(i18n("索引检索失败或未启用"))
-        except Exception:
-            traceback.print_exc()
-            printt(i18n("索引检索失败"))
+        if self.index_rate:
+            target = feats[0, skip_head // 2:]
+            query = target.float().cpu().numpy()
+            matches = retrieve(self.index, self.big_npy, query)
+            target.lerp_(torch.from_numpy(matches).to(device=target.device, dtype=target.dtype),
+                         self.index_rate)
         t3 = ttime()
         p_len = input_wav.shape[0] // 160
         factor = pow(2, self.formant_shift / 12)

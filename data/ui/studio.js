@@ -9,10 +9,10 @@
   const text = (selector, value) => { const el = $(selector); if (el && el.textContent !== String(value ?? '')) el.textContent = value ?? ''; };
   const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
   const pages = {
-    work: ['VOICE WORKSPACE', '变声工作台', '选一副声线，开始自由表达。'],
-    library: ['THE VOICE COLLECTION', '音色库', '从熟悉的声线，到新的灵感。'],
-    settings: ['AUDIO & PREFERENCES', '音频与设备', '把声音接对，让表达更顺畅。'],
-    account: ['BUILT FOR EVERYONE', '关于与开源', '让声音创作的可能，向每一个人开放。']
+    work: ['VOICE WORKSPACE', '变声工作台', '切换音色、调整延迟并试听。'],
+    library: ['THE VOICE COLLECTION', '音色库', '选择本机音色，或添加你有权使用的录音和 RVC 模型。'],
+    settings: ['AUDIO & PREFERENCES', '音频与设备', '管理麦克风、游戏输出和推理设置。'],
+    account: ['BUILT FOR EVERYONE', '关于与开源', '许可、隐私与使用帮助。']
   };
   let bridge = null, snapshot = null, voices = new Map(), page = 'work';
   let filter = 'all', category = 'all', query = '', inspectedId = null, noteId = null, pendingNote = null;
@@ -43,8 +43,170 @@
     if (!bridge || !snapshot) { toast('尚未连接本地客户端，请从 SonaFerry 启动程序打开。', true); return; }
     bridge.dispatch(JSON.stringify({action, ...extra}));
   }
+  // The cover is decorative. Only the meter reads the live audio level.
+  const covers = new Map();
+  function signalArt(voice, cover = false) {
+    const id = voice.id || 'empty';
+    let seed = 0;
+    for (const c of id) seed = (seed*31 + c.charCodeAt(0)) >>> 0;
+    const palettes = [['#ffcba1','#ff8c51','#b0554b'],['#c3e5ff','#76a8ec','#746ea9'],
+                      ['#ffc7bb','#ff8877','#a76475'],['#ffe3af','#dfaa6a','#b96341']];
+    const colors = palettes[cover ? (voice.gender === 'male' ? 1 : seed % 4) : 0];
+    const bend = (seed%25-12)*.9;
+    const paths = [];
+    for (let i=0; i<37; i++) {
+      const t = i / 36, v = t*2-1, d = v*19;
+      const base = 130 + bend;
+      const path = `M-20 ${126+d*.36} C62 ${99-d}, 68 ${180+d*2}, 144 ${126+d*.84}
+       S235 ${-16+150*t}, 301 ${95+v*34}
+       S395 ${275-158*t}, 461 ${base+d*.45}
+       S546 ${26+165*t}, 664 ${95-d}`;
+      paths.push(`<path d="${path}" stroke="${i%9===0 ? colors[0] : 'url(#thread)'}" stroke-width="${i%9===0 ? 1.4 : 1.02}" opacity="${.36+.57*Math.sin(Math.PI*t)}"/>`);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 252" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="thread" x1="0" x2="1" y1="0" y2=".15"><stop stop-color="${colors[2]}"/><stop offset=".38" stop-color="${colors[1]}"/><stop offset=".62" stop-color="${colors[0]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs>
+      ${cover ? '<rect width="620" height="252" fill="#191b22"/>' : ''}
+      <g fill="none">${paths.join('')}</g></svg>`;
+  }
+
+  function renderPerformance() {
+    const q = snapshot.quality || {}, natural = snapshot.voice_engine?.selected === 'natural';
+    const target = $('#latency-buttons'), profiles = q.profiles || [];
+    const state = snapshot.combos.profile, pos = state?.index ?? -1;
+    const current = profiles[pos], active = snapshot.run.active;
+    const signature = JSON.stringify(profiles);
+    if (target.dataset.signature !== signature) {
+      target.dataset.signature = signature;
+      target.innerHTML = profiles.map((p,i) =>
+        `<button data-latency="${i}" title="${escape(p.hint)}" aria-label="${escape(p.name)} ${p.ms} 毫秒"><span>${escape(p.name)}</span><small>${p.ms} ms</small></button>`
+      ).join('');
+    }
+    target.hidden = natural;
+    $$('[data-latency]').forEach((b,i) => {
+      b.disabled = active || !state?.enabled || !state?.options[i]?.enabled;
+      b.setAttribute('aria-pressed',String(i === pos));
+    });
+    text('#latency-title',natural ? '参考音色处理' : '延迟档位');
+    text('#processing-backend',natural ? 'X-VC  /  CUDA' : 'RVC  /  '+(q.component==='auto'?'自动选择':(q.component || '').toUpperCase().replace('CUDA','CUDA ')));
+    const expanded = current && q.block_ms > current.ms && snapshot.run.running;
+    text('#profile-hint', natural ? '固定 120 ms 处理块，另需 120 ms 语音前瞻。通话还受设备和缓冲影响。'
+         : expanded ? `当前负载较高，已从 ${current.ms} ms 调整为 ${q.block_ms} ms。可停止后重新选档。`
+         : snapshot.run.running ? '实测处理耗时不含设备与游戏缓冲。停止后可切换档位。'
+         : `${current?.hint || '按电脑性能选择'}。启动后自动测速，实际通话延迟还包括设备缓冲。`);
+    text('#actual-block',q.block_ms ? q.block_ms+' ms' : '—');
+    text('#actual-compute',Number.isFinite(q.infer_ms) ? q.infer_ms.toFixed(1)+' ms' : '—');
+    text('#actual-gaps',Number.isFinite(q.underruns) ? String(q.underruns) : '—');
+    const drop = Number(q.dropped || 0), monitor = Number(q.monitor_underruns || 0);
+    $('#actual-gaps').title = `输出缺音 ${q.underruns ?? '—'} 次，丢块 ${drop} 次，耳返缺音 ${monitor} 次`;
+    const caution = snapshot.run.running && (drop || q.underruns || monitor || q.infer_ms > .9*q.block_ms);
+    $('#load-advice').hidden = !caution;
+    if (caution) text('#load-advice', natural ? '处理负载较高。可以降低游戏帧率上限，或改用 RVC 轻量档。'
+       : `丢块 ${drop} 次，耳返缺音 ${monitor} 次。频繁断音时可停止后改用稳流或兼容档。`);
+    $('#reference-setup').hidden = !natural || snapshot.voice_engine.available;
+    $('#index-field').hidden = !q.has_index || natural;
+  }
+
+  let importKind = 'reference', removeId = '', submitting = false;
+  const importer = $('#import-dialog');
+  const picks = {reference:'选择录音', rvc:'选择模型', index:'添加检索文件（可选）'};
+  function editImport() {
+    const state = snapshot?.personal || {}, busy = state.phase === 'importing' || submitting;
+    const input = $('#voice-name');
+    $('#save-import').disabled = busy || !state.available || !state[importKind] || !input.value.trim() || !$('#voice-consent').checked;
+    $('#save-import').textContent = busy ? '正在校验…' : '导入并选用';
+    for (const el of $$('[data-kind], [data-pick], [data-clear-index], input, select, [data-local], [data-setup]',importer))
+      el.disabled = busy || (el.dataset.pick === 'index' && !state.rvc);
+    $$('[data-mode]',importer).forEach(el => el.hidden = el.dataset.mode !== importKind);
+    $$('[data-kind]',importer).forEach(el => el.setAttribute('aria-pressed',String(el.dataset.kind===importKind)));
+    for (const [key, label] of Object.entries(picks)) {
+      const b = $(`[data-pick="${key}"]`);
+      $('strong',b).textContent = state[key] || label;
+      b.classList.toggle('picked',!!state[key]);
+      b.title = state[key] || label;
+    }
+    $('[data-clear-index]').hidden = !state.index;
+    text('#import-engine span', state.engine_ready ? 'X-VC 已安装 · 在本机转换' : '可先导入，转换时需要 X-VC 和 NVIDIA 显卡。');
+    $('#import-engine [data-setup]').hidden = !!state.engine_ready;
+    const feedback = $('#import-feedback');
+    feedback.hidden = !state.message || state.phase === 'done' || state.phase === 'removed';
+    feedback.textContent = state.message || '';
+    feedback.classList.toggle('error',state.phase === 'error');
+  }
+  function chooseImportKind(kind) {
+    importKind = kind;
+    $('#voice-consent').checked = false;
+    $('#voice-name').value = '';
+    $('#voice-gender').value = 'neutral';
+    editImport();
+  }
+  function renderPersonal(previous) {
+    const state = snapshot.personal || {}, prior = previous?.personal || {};
+    $$('[data-import], [data-personal-refresh], [data-remove]').forEach(el => {
+      el.disabled = !state.available;
+      el.title = state.available ? '' : snapshot.run.active ? '请先停止变声，再管理音色。' : '请等待当前操作完成。';
+    });
+    if (state.phase==='importing' || state.phase==='error') submitting=false;
+    if (state.revision !== prior.revision && ['done','removed'].includes(state.phase)) {
+      submitting = false;
+      for (const dialog of [importer, $('#voice-dialog'), $('#remove-dialog')]) if (dialog.open) dialog.close();
+      if (state.phase === 'done') $('#viewport').scrollTop = 0;
+      toast(state.message);
+    }
+    if (importer.open) {
+      if (state[importKind] && state[importKind] !== prior[importKind]) {
+        const input = $('#voice-name');
+        const oldName = (prior[importKind] || '').replace(/\.[^.]+$/,'').slice(0,32);
+        if (!input.value.trim() || input.value===oldName)
+          input.value=state[importKind].replace(/\.[^.]+$/,'').slice(0,32);
+        $('#voice-consent').checked = false;
+      }
+      if (state.index !== prior.index) $('#voice-consent').checked = false;
+      editImport();
+    } else if (state.message && state.message !== prior.message && ['idle','error'].includes(state.phase)) {
+      toast(state.message,state.phase==='error');
+    }
+  }
+  function personalAction(button) {
+    if (button.hasAttribute('data-import')) {
+      submitting=false;
+      send('personal',{operation:'reset'});
+      chooseImportKind('reference');
+      importer.showModal(); modalState();
+    } else if (button.dataset.kind) chooseImportKind(button.dataset.kind);
+    else if (button.dataset.pick) send('personal',{operation:'pick',key:button.dataset.pick});
+    else if (button.hasAttribute('data-clear-index')) send('personal',{operation:'clear_index'});
+    else if (button.hasAttribute('data-setup')) { $('#setup-dialog').showModal(); modalState(); }
+    else if (button.id==='setup-confirm') {
+      $('#setup-dialog').close();
+      send('personal',{operation:'setup',confirm:true});
+    } else if (button.hasAttribute('data-personal-refresh')) send('personal',{operation:'refresh'});
+    else if (button.id==='save-import') {
+      submitting = true;
+      send('personal',{operation:'import',kind:importKind,name:$('#voice-name').value.trim(),
+        gender:$('#voice-gender').value,consent:$('#voice-consent').checked});
+      editImport();
+    } else if (button.dataset.remove) {
+      const voice = voices.get(button.dataset.remove);
+      if (!voice?.personal) return true;
+      removeId = voice.id;
+      text('#remove-message',`移除「${voice.name}」在声渡里的文件和备注？你选择的原始文件仍会保留。`);
+      $('#remove-dialog').showModal(); modalState();
+    } else if (button.id === 'remove-confirm') {
+      $('#remove-dialog').close();
+      send('personal',{operation:'remove',id:removeId,confirm:true});
+    } else return false;
+    return true;
+  }
+  importer.addEventListener('input',editImport);
+  importer.addEventListener('cancel',e=>{if(submitting || snapshot?.personal?.phase==='importing')e.preventDefault();});
+
   function info(voice) { return voice?.info || {}; }
   function artwork(voice) {
+    if (voice && (voice.personal || !voice.avatar && !info(voice).artwork ||
+        ['rvc_0b26f0d3050200b28f36','rvc_ff9290ae9a9674d23459'].includes(voice.id))) {
+      if (!covers.has(voice.id)) covers.set(voice.id,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(signalArt(voice,true)));
+      return covers.get(voice.id);
+    }
     const path = info(voice).artwork || voice?.avatar || '../brand/sonaferry-mark.svg';
     return /^\.\.\/(?:voice-art|avatars|brand)\/[a-zA-Z0-9_.-]+\.(?:svg|png|webp|jpe?g)$/.test(path) ? path : '../brand/sonaferry-mark.svg';
   }
@@ -67,7 +229,7 @@
   }
   function previewBlocked() { return !!snapshot?.run?.active; }
   function previewLabel(voice) {
-    return previewing(voice) ? '停止试听' : canPreview(voice) ? '试听' : '暂无试听';
+    return previewing(voice) ? '停止试听' : canPreview(voice) ? voice.kind === 'reference' ? '听原片' : '试听' : '暂无试听';
   }
   function previewButton(voice, css = 'button small') {
     const active = previewing(voice), disabled = (!canPreview(voice) || previewBlocked()) && !active;
@@ -99,7 +261,7 @@
     libraryKey = key;
     const selectedFocus = focusIdentity();
     const matches = [...voices.values()].filter(voice => {
-      if (filter === 'downloaded' && !voice.downloaded || filter === 'favorites' && !voice.fav) return false;
+      if (filter === 'mine' && !voice.personal || filter === 'downloaded' && !voice.downloaded || filter === 'favorites' && !voice.fav) return false;
       if (category !== 'all' && categoryOf(voice) !== category) return false;
       const metadata = info(voice);
       const searchable = [voice.name, voice.short, voice.desc, voice.note, ...(voice.aliases || []), ...(metadata.aliases || []), ...traits(voice), metadata.source_name, categoryOf(voice)].join(' ');
@@ -111,7 +273,7 @@
       const state = active ? '正在试听' : voice.downloaded ? '本机可用' : '待准备模型';
       return `<article class="voice-card${selected ? ' is-current' : ''}${active ? ' is-previewing' : ''}" data-model-id="${escape(voice.id)}">
         <div class="voice-art"><button class="art-button" data-action="inspect" data-id="${escape(voice.id)}" aria-label="查看${escape(voice.name)}详情"><img src="${escape(artwork(voice))}" loading="lazy" decoding="async" alt="${escape(voice.name)}的声纹视觉图"></button><span class="card-state${voice.downloaded ? ' ready' : ' missing'}${active ? ' playing' : ''}"><span class="status-dot"></span>${state}</span><button class="favorite-button" data-action="favorite" data-id="${escape(voice.id)}" aria-label="${voice.fav ? '取消收藏' : '收藏'}${escape(voice.name)}" aria-pressed="${!!voice.fav}">${icon('heart')}</button>${selected ? '<span class="current-marker">当前音色</span>' : ''}</div>
-        <div class="voice-card-body"><div class="voice-card-title"><h3>${escape(voice.name)}</h3><button class="icon-button" data-action="inspect" data-id="${escape(voice.id)}" aria-label="${escape(voice.name)}的详细资料">${icon('arrow-up-right')}</button></div><div class="voice-tags">${tagsMarkup(voice)}</div><div class="voice-card-note">${escape(voice.note || (canPreview(voice) ? '标准示例 · 实际效果随原声变化' : '试听样本正在整理'))}</div><div class="voice-card-actions">${previewButton(voice)}<button class="button small use-button" data-action="use" data-id="${escape(voice.id)}" ${downloading || snapshot.run.phase === 'stopping' ? 'disabled' : ''}>${escape(downloading ? '准备中…' : useLabel(voice))}</button><button class="icon-button" data-action="note" data-id="${escape(voice.id)}" aria-label="为${escape(voice.name)}写备注" title="私人备注">${icon('bookmark')}</button></div></div></article>`;
+        <div class="voice-card-body"><div class="voice-card-title"><h3>${escape(voice.name)}</h3><button class="icon-button" data-action="inspect" data-id="${escape(voice.id)}" aria-label="${escape(voice.name)}的详细资料">${icon('arrow-up-right')}</button></div><div class="voice-tags">${tagsMarkup(voice)}</div><div class="voice-card-note">${escape(voice.note || (voice.kind==='reference' ? '本机参考录音 · X-VC' : voice.indexed ? 'RVC · 已配对索引' : canPreview(voice) ? '标准示例 · 实际效果随原声变化' : '可开耳返试听变声'))}</div><div class="voice-card-actions">${previewButton(voice)}<button class="button small use-button" data-action="use" data-id="${escape(voice.id)}" ${downloading || snapshot.run.phase === 'stopping' ? 'disabled' : ''}>${escape(downloading ? '准备中…' : useLabel(voice))}</button><button class="icon-button" data-action="note" data-id="${escape(voice.id)}" aria-label="为${escape(voice.name)}写备注" title="私人备注">${icon('bookmark')}</button></div></div></article>`;
     }).join('');
     $('#library-empty').hidden = matches.length !== 0;
     text('#search-result-count', `${matches.length} 款${query || filter !== 'all' || category !== 'all' ? ` / 共 ${voices.size} 款` : '音色'}`);
@@ -122,7 +284,8 @@
   }
   function renderQuick() {
     const list = [...voices.values()], favorites = list.filter(voice => voice.fav);
-    const shown = (favorites.length ? favorites : list.filter(voice => voice.downloaded)).slice(0, 4);
+    const shown = [...favorites, ...list.filter(voice => voice.personal && !voice.fav),
+      ...list.filter(voice => voice.downloaded && !voice.personal && !voice.fav)].slice(0, 4);
     const key = JSON.stringify([shown, snapshot.selected]);
     if (key === quickKey) return;
     quickKey = key;
@@ -141,33 +304,41 @@
       el.setAttribute('aria-pressed', String(active));
       el.disabled = snapshot.run.active;
     });
+    text('[data-engine=natural]', snapshot.voice_engine?.personal ? '参考录音' : '自然女声');
     if (page === 'work') {
-      text('#page-title', natural ? '自然女声工作台' : pages.work[1]);
+      text('#page-title', pages.work[1]);
       text('#page-description', natural ? '开口说话，实时转换后送入游戏麦克风。' : pages.work[2]);
     }
-    text('#hero-eyebrow', natural ? '本机实时语音转换' : '当前音色');
-    text('#route-transform', snapshot.speaker_focus?.enabled ? (natural ? '声纹分离 → 自然女声' : '声纹分离 → 变声') :
-         natural ? '自然女声 → 静音保护' : '降噪 → 变声');
-    const voice = voices.get(natural ? snapshot.voice_engine.reference_id : snapshot.selected);
+    const personal = snapshot.voice_engine?.personal;
+    const voice = voices.get(natural ? snapshot.voice_engine.reference_id : snapshot.selected) || voices.get(snapshot.selected);
     if (!voice) return;
-    text('#hero-name', natural ? '自然女声' : voice.short || voice.name);
-    const description = voice.desc || categoryOf(voice);
-    text('#hero-description', /Hz|基频|频谱/i.test(description) ? '标准示例中的音区特征 · 试听后选择适合你的声线' : description);
-    if (natural) text('#hero-description', '跟随你的说话内容、节奏和语气，转换后送入游戏。当前使用糯米原始女声作参考。');
-    text('#hero-state', voice.downloaded ? '本机可用' : '模型待准备');
-    $('#hero-state').classList.toggle('ready', voice.downloaded);
-    if (natural) text('#hero-state', snapshot.voice_engine.available ? '实时引擎已准备' : '引擎待准备');
+    text('#hero-eyebrow',natural ? '参考音色' : '当前音色');
+    text('#route-transform', (snapshot.speaker_focus?.enabled ? '只听我说 → ' : '') + (natural ? 'X-VC 参考转换' : 'RVC 实时变声'));
+    text('#hero-name',natural ? (personal ? snapshot.voice_engine.reference : '自然女声') : voice.personal ? voice.name : voice.short || voice.name);
+    const category = categoryOf(voice);
+    const description = voice.desc || category;
+    const notes = voice.personal ? [category==='特色'?'本机导入':category, description,voice.indexed?'已配对索引':''].filter(Boolean).join('  ·  ')
+      : /Hz|基频|频谱/i.test(description) ? category : description;
+    text('#hero-description',natural ? (personal ? '跟随参考录音的音色，保留说话内容和节奏。' : '糯米 · 本机参考录音') : notes);
+    const ready = natural ? snapshot.voice_engine.available : voice.downloaded;
+    text('#hero-state',ready ? '本机可用' : natural ? '组件待安装' : '模型待准备');
+    $('#hero-state').classList.toggle('ready',ready);
+    const art = $('#signal-art');
+    if (art.dataset.id !== voice.id) {
+      art.innerHTML = signalArt(voice);
+      art.dataset.id = voice.id;
+    }
     const markup = tagsMarkup(voice);
     if ($('#hero-traits').innerHTML !== markup) $('#hero-traits').innerHTML = markup;
-    if (natural) $('#hero-traits').innerHTML = '<span>本机处理</span><span>固定女声参考</span><span>实时预览</span>';
     imageSource($('#hero-art'), artwork(voice));
     $('#hero-art').alt = voice.name + '的声纹视觉图';
     text('#hero-number', String([...voices.keys()].indexOf(voice.id) + 1).padStart(2, '0'));
     const button = $('#hero-preview'), active = previewing(voice);
     button.dataset.id = voice.id;
     button.dataset.action = active ? 'stop_preview' : 'preview';
-    const html = `${active ? '<span class="stop-symbol" aria-hidden="true"></span>' : icon('play')}<span>${active ? '停止试听' : canPreview(voice) ? natural ? '试听参考女声' : '试听音色' : '暂无试听'}</span>`;
+    const html = `${active ? '<span class="stop-symbol" aria-hidden="true"></span>' : icon('play')}<span>${active ? '停止试听' : canPreview(voice) ? natural ? '听参考录音' : '试听音色' : '暂无试听'}</span>`;
     if (button.dataset.markup !== html) { button.innerHTML = html; button.dataset.markup = html; icons(); }
+    button.hidden = !canPreview(voice) && !active;
     button.disabled = (!canPreview(voice) || previewBlocked()) && !active;
     button.title = button.disabled ? previewBlocked() ? '请先停止变声，再试听示例' : '此音色的试听尚未准备' : '';
   }
@@ -199,13 +370,16 @@
     for (const el of $$('[data-combo]')) {
       const state = snapshot.combos[el.dataset.combo];
       if (!state) { el.disabled = true; continue; }
-      const signature = JSON.stringify(state.options);
+      const empty = state.index < 0 || !state.options.length;
+      const signature = JSON.stringify([empty,state.options]);
       if (optionKeys.get(el) !== signature) {
-        el.innerHTML = state.options.map((option, index) => `<option value="${index}" ${option.enabled ? '' : 'disabled'}>${escape(option.label)}</option>`).join('');
+        const hint = {mic:'请选择麦克风', monitor:'请选择耳机', output:'请选择输出设备',
+          preview_output:'请选择试听设备', preset:'尚未保存预设', device:'自动选择设备'}[el.dataset.combo] || '尚未选择';
+        el.innerHTML = (empty ? '<option value="-1" disabled>'+hint+'</option>' : '') + state.options.map((option, index) => `<option value="${index}" ${option.enabled ? '' : 'disabled'}>${escape(option.label)}</option>`).join('');
         optionKeys.set(el, signature);
       }
-      el.value = String(state.index);
-      el.disabled = !state.enabled;
+      el.value = empty ? '-1' : String(state.index);
+      el.disabled = !state.enabled || !state.options.length;
       el.title = el.disabled ? '当前状态暂不可调整，请停止变声或完成设备检测。' : '';
     }
     for (const el of $$('[data-slider]')) {
@@ -231,12 +405,18 @@
     $$('[data-action=apply_preset]').forEach(el => el.disabled = !snapshot.combos.preset?.enabled || snapshot.combos.preset.index < 0);
     $$('[data-action=preset]').forEach(el => el.disabled = snapshot.run.phase === 'stopping');
     $$('[data-voice-direction]').forEach(el => el.disabled = snapshot.run.active || !snapshot.sliders.pitch?.enabled);
-    $$('[data-action=workstation_quality]').forEach(el => el.disabled = snapshot.run.active);
+    text('#direction-hint',voices.get(snapshot.selected)?.personal ? '保留导入的 RVC 音色，仅调整音调。' : '切换方向后，可开耳返微调音调。');
+    $$('[data-action=workstation_quality], [data-action=lightweight_quality]').forEach(el => {
+      const missing = el.dataset.action==='workstation_quality' && !snapshot.components?.some(c=>c.id==='cuda13' && c.available);
+      el.disabled = snapshot.run.active || missing || !snapshot.combos.component?.enabled;
+      el.title = missing ? '需先安装显卡版并准备 NVIDIA 驱动。' : '';
+    });
   }
   function updateRange(el) {
     const value = Number(el.value), key = el.dataset.slider;
     const unit = {pitch:' 半音',gain:' dB',noise:' %',gate:' dB',rack_strength:' %'}[key] || '';
     let formatted = ['formant','rms'].includes(key) ? value.toFixed(2) : String(Math.round(value * 10) / 10);
+    if (key === 'index_rate') formatted = Math.round(value*100)+' %';
     if (key === 'pitch' && value > 0) formatted = '+' + formatted;
     text(`[data-output-value="${key}"]`, formatted + unit);
     el.style.setProperty('--fill', `${100 * (value - Number(el.min)) / (Number(el.max) - Number(el.min) || 1)}%`);
@@ -256,11 +436,15 @@
     }
     text('#run-reason', snapshot.run.reason || snapshot.message || '选择设备后即可开始。');
     text('#route-mic', comboLabel('mic'));
-    text('#route-output', comboLabel('output'));
-    text('#route-receiver', snapshot.receiver);
+    const mic = $('.route-select');
+    mic.title = comboLabel('mic');
+    const monitorOnly = snapshot.ear_return?.monitor_only || snapshot.voice_engine?.monitor_only;
+    text('#route-output', monitorOnly ? '仅本机耳返' : comboLabel('output'));
+    text('#route-receiver', monitorOnly ? '未发送到游戏或 OBS' : snapshot.receiver);
+    if (monitorOnly) $$('[data-action=copy]').forEach(el => el.disabled = true);
     text('#settings-receiver', snapshot.receiver);
     $('#input-dot').classList.toggle('ready', !!r.input?.ready);
-    $('#output-dot').classList.toggle('ready', !!r.output?.ready);
+    $('#output-dot').classList.toggle('ready', monitorOnly || !!r.output?.ready);
     text('#route-hint', snapshot.route_hint);
   }
   function renderRun() {
@@ -281,11 +465,13 @@
          captions[phase] || (run.enabled ? '准备就绪' : '尚未就绪'));
     const previewError = snapshot.preview_state?.phase === 'failed' ? snapshot.preview_state.error : '';
     text('#status-message', previewError || snapshot.message || run.reason || snapshot.footer || '在本机处理你的声音');
-    text('#output-state', run.running ? 'LIVE' : '未开始');
+    text('#output-state', run.running ? '运行中' : '待机');
     $('#output-state').classList.toggle('lime', run.running);
     const level = run.running ? Math.max(0, Math.min(100, Number(snapshot.level) || 0)) : 0;
-    $$('#meter-bars b').forEach((el, index) => el.classList.toggle('on', index < level / 100 * 36));
-    text('#health-status', snapshot.health || '');
+    const db = level ? Math.max(-60,20*Math.log10(level/100)) : -60;
+    $$('#meter-bars b').forEach((el, index) => el.classList.toggle('on', index < (db+60)/60*36));
+    text('#health-status', run.running ? snapshot.health || '' : '');
+    $('#health-status').hidden = !run.running || !snapshot.health;
     const ear = snapshot.ear_return || {enabled:false, text:'开启耳返'};
     $$('[data-action=ear_return]').forEach(el => {
       el.disabled = !ear.enabled;
@@ -415,6 +601,8 @@
     event.preventDefault(); focusAction('back');
   });
   focusDialog.addEventListener('close', () => {
+    // A queued close from the previous opening must not reset the new session.
+    if (focusDialog.open) return;
     // Escape or a backdrop click can arrive before Qt's first busy snapshot.
     // Cancellation is ordered behind the request and idle cancellation is safe.
     if (focusStarted || snapshot?.speaker_focus?.busy) send('speaker_focus', {value:'cancel'});
@@ -491,7 +679,11 @@
     if (!force && key === detailKey) return;
     detailKey = key;
     const metadata = info(voice);
-    $('#voice-detail').innerHTML = `<img class="detail-art" src="${escape(artwork(voice))}" alt="${escape(voice.name)}声纹图"><div class="detail-copy"><div class="detail-tags"><span class="chip">${escape(categoryOf(voice))}</span><span class="chip${voice.downloaded ? ' ready' : ''}">${voice.downloaded ? '本机可用' : '模型待准备'}</span></div><h2>${escape(voice.name)}</h2><p>${escape(metadata.description || voice.desc)}</p><div class="voice-tags">${tagsMarkup(voice)}</div><div class="detail-actions">${previewButton(voice, 'button')}<button class="primary" data-action="use" data-id="${escape(voice.id)}">${escape(useLabel(voice))}</button><button class="icon-button favorite-button" data-action="favorite" data-id="${escape(voice.id)}" aria-pressed="${!!voice.fav}" aria-label="${voice.fav ? '取消收藏' : '加入收藏'}">${icon('heart')}</button><button class="button" data-action="note" data-id="${escape(voice.id)}">私人备注</button></div><p class="field-hint">${canPreview(voice) ? '试听是标准示例，实际效果随你的原声和调音变化。' : '此音色没有预录样本。选择音色后，戴上耳机开启耳返即可试听。'}</p><div class="detail-sources"><h3>音色资料与来源</h3><dl><div><dt>原始名称线索</dt><dd>${escape(metadata.source_name || (voice.aliases || [])[0] || '待补充')}</dd></div><div><dt>作者 / 上游项目</dt><dd>${escape(metadata.author || metadata.source_url || '尚待核实')}</dd></div><div><dt>音色许可记录</dt><dd>${escape(metadata.license || '尚待补充')}</dd></div><div><dt>资料状态</dt><dd>${escape(metadata.review_label || metadata.review_status || '待复核')}</dd></div><div><dt>配图</dt><dd>原创声纹视觉 · 对声音的抽象表达</dd></div></dl><p class="field-hint">原始归档名是查找来源的线索，不代表已确认的作者、人物身份或许可。</p></div></div>`;
+    $('#voice-detail').innerHTML = `<img class="detail-art" src="${escape(artwork(voice))}" alt="${escape(voice.name)}声纹图"><div class="detail-copy"><div class="detail-tags"><span class="chip">${escape(categoryOf(voice))}</span><span class="chip${voice.downloaded ? ' ready' : ''}">${voice.downloaded ? '本机可用' : '模型待准备'}</span></div><h2>${escape(voice.name)}</h2><p>${escape(metadata.description || voice.desc)}</p><div class="voice-tags">${tagsMarkup(voice)}</div><div class="detail-actions">${previewButton(voice, 'button')}<button class="primary" data-action="use" data-id="${escape(voice.id)}">${escape(useLabel(voice))}</button><button class="icon-button favorite-button" data-action="favorite" data-id="${escape(voice.id)}" aria-pressed="${!!voice.fav}" aria-label="${voice.fav ? '取消收藏' : '加入收藏'}">${icon('heart')}</button><button class="button" data-action="note" data-id="${escape(voice.id)}">私人备注</button>${voice.personal ? '<button class="text-button remove-voice" data-remove="'+escape(voice.id)+'">移除音色</button>' : ''}</div><p class="field-hint">${voice.kind==='reference' ? '试听播放你导入的参考录音。请打开耳返听实际转换结果。' : canPreview(voice) ? '试听是标准示例，实际效果随你的原声和调音变化。' : '此音色没有预录样本。选择音色后，戴上耳机开启耳返即可试听。'}</p><div class="detail-sources"><h3>音色资料与来源</h3><dl><div><dt>原始名称线索</dt><dd>${escape(metadata.source_name || (voice.aliases || [])[0] || '待补充')}</dd></div><div><dt>作者 / 上游项目</dt><dd>${escape(metadata.author || metadata.source_url || '尚待核实')}</dd></div><div><dt>音色许可记录</dt><dd>${escape(metadata.license || '尚待补充')}</dd></div><div><dt>资料状态</dt><dd>${escape(metadata.review_label || metadata.review_status || '待复核')}</dd></div><div><dt>配图</dt><dd>原创声纹视觉 · 对声音的抽象表达</dd></div></dl><p class="field-hint">原始归档名是查找来源的线索，不代表已确认的作者、人物身份或许可。</p></div></div>`;
+    if (voice.personal) {
+      const panel = $('#voice-detail .detail-sources');
+      panel.innerHTML = '<h3>本机音色</h3><p>仅在这台电脑保存。移除时会删除应用中的副本，保留你选择的原文件。</p>';
+    }
     icons();
   }
   function modalState() { send('modal_state', {value: $$('dialog[open]').length > 0}); }
@@ -539,7 +731,7 @@
       deletingFocus = false; focusDialog.close(); toast(data.speaker_focus.message || '已删除这份声纹。');
     }
     if (page === 'library') renderLibrary();
-    renderQuick(); renderDetail(); acknowledgeNote();
+    renderQuick(); renderDetail(); acknowledgeNote(); renderPerformance(); renderPersonal(previous);
     if (data.preview_state?.phase === 'failed' && (previous?.preview_state?.phase !== 'failed' || previous?.preview_state?.error !== data.preview_state.error)) toast(data.preview_state.error || '试听失败，请检查试听输出设备。', true);
     $('#boot-screen').hidden = true;
     window.sonaferryReady = true;
@@ -550,6 +742,8 @@
   document.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
+    if (personalAction(button)) return;
+    if (button.hasAttribute('data-latency')) { send('combo',{key:'profile',value:Number(button.dataset.latency)}); return; }
     if (button.dataset.focusOp) { focusAction(button.dataset.focusOp); return; }
     if (button.dataset.focusMode) { send('speaker_focus', {value:button.dataset.focusMode}); return; }
     if (button.dataset.window) { send('window', {value:button.dataset.window}); return; }
@@ -632,6 +826,7 @@
       const r = dialog.getBoundingClientRect();
       if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
         if (dialog === focusDialog && snapshot?.speaker_focus?.busy) return;
+        if (dialog === importer && (submitting || snapshot?.personal?.phase === 'importing')) return;
         dialog.close();
       }
     });
@@ -655,6 +850,14 @@
         if (focusDialog.open) {
           focusNotice = message;
           renderFocus();
+          return;
+        }
+        if (importer.open) {
+          submitting=false;
+          editImport();
+          $('#import-feedback').hidden = false;
+          $('#import-feedback').classList.add('error');
+          text('#import-feedback',message);
           return;
         }
         if (pendingNote) {

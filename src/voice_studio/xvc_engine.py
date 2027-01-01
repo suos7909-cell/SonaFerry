@@ -216,7 +216,7 @@ class XvcEngine:
         with torch.inference_mode():
             speaker, frame = precompute_conditions(model, target_tensor, target_tensor)
         self._speaker, self._frame = speaker, frame
-        self._reference = dict(path=str(reference.resolve()), sha256=_sha256(reference),
+        self._reference = dict(sha256=_sha256(reference),
                                seconds=float(info.duration))
         self._forward = run_stream_chunk_forward
         # Speaker analysis and training-only heads are not needed during gaming.

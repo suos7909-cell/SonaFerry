@@ -1,4 +1,4 @@
-"""Experimental fixed-reference X-VC CLI. Not connected to product startup.
+"""Local X-VC worker for the selected reference and explicit audio route.
 
 JSONL events go to stdout; model diagnostics go to stderr. No microphone audio
 is recorded or uploaded. Real devices must only be exercised after the separate
@@ -22,6 +22,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 from voice_studio.audio_pool import BlockPool
+from voice_studio.xvc_output import WasapiOutput, output_plan, validate_monitor_device
 from voice_studio.speaker_profile import FILTER_MODES
 from voice_studio.xvc_stream import XvcStream
 from voice_studio.xvc_silence import XvcSilenceGuard
@@ -57,6 +58,8 @@ class LiveConfig:
     seconds: float | None = None
     monitor_key: str | None = None
     speaker_focus: bool = False
+    reference_id: str | None = None
+    hum_filter: str = "off"
 
     def validate(self):
         if not isinstance(self.input_key, str) or not self.input_key.strip():
@@ -70,6 +73,13 @@ class LiveConfig:
             raise ValueError('seconds must be positive and finite')
         if self.monitor_key is not None:
             validate_monitor_key(self.monitor_key)
+        from voice_studio.personal_voices import is_personal
+        if self.reference_id is not None and not is_personal(self.reference_id):
+            raise ValueError('参考音色无效，请从本机音色库重新选择。')
+        if self.hum_filter not in ('auto','50','60','off'):
+            raise ValueError('除电流声选项无效。')
+        if self.sink_spec.get('kind') == 'monitor-only' and self.monitor_key:
+            raise ValueError('本机耳返只允许一个播放端。')
         if type(self.speaker_focus) is not bool:
             raise ValueError('声纹参数无效。')
         return self
@@ -122,19 +132,6 @@ def validate_monitor_key(key):
     return key
 
 
-def validate_monitor_device(device):
-    if (not isinstance(device, dict) or type(device.get('index')) is not int or device['index'] < 0
-            or device.get('classification') != 'physical' or device.get('virtual') is True
-            or device.get('identity_status') != 'resolved'
-            or device.get('hostapi_name') != 'Windows WASAPI'
-            or type(device.get('endpoint_flow')) is not int or device['endpoint_flow'] != 0
-            or type(device.get('endpoint_state')) is not int or device['endpoint_state'] != 1
-            or device.get('endpoint_loopback') is True
-            or not isinstance(device.get('endpoint_id'), str) or not device['endpoint_id']):
-        raise ValueError('耳返请选择已核验的活动实体 WASAPI 耳机或扬声器')
-    return device
-
-
 class RealBackend:
     """Lazy real I/O; constructing this object opens nothing and imports no model."""
     def probe(self):
@@ -151,15 +148,21 @@ class RealBackend:
         from voice_studio.driver_feed_protocol import normalize_feed_sink, validate_feed_capture
         from voice_studio.audio_hardware import windows_audio_endpoints
         from voice_studio.route_adapters import feed_preflight
-        spec = normalize_feed_sink(config.sink_spec)
-        if spec is None or spec['kind'] != 'voxmod-audio-feed-v1':
-            raise ValueError('This experiment requires the explicit native VoxMod Feed route')
-        endpoints = windows_audio_endpoints()
-        validate_feed_capture(spec, endpoints)
-        status = feed_preflight(spec, endpoints)
-        if status.get('ready') is not True:
-            raise ValueError('Native Feed preflight is not ready: ' + str(status.get('status')))
-        device = choose_device(self.probe(), config.input_key, 'input')
+        devices = self.probe()
+        if config.sink_spec.get('kind') in ('paired-wasapi','monitor-only'):
+            spec = output_plan(config.sink_spec, devices)
+            sd.check_output_settings(device=spec['device_index'], channels=2, samplerate=48000,
+                                     dtype='float32', extra_settings=sd.WasapiSettings(auto_convert=True))
+        else:
+            spec = normalize_feed_sink(config.sink_spec)
+            if spec is None or spec['kind'] != 'voxmod-audio-feed-v1':
+                raise ValueError('请选择已配对的虚拟麦克风或本机耳返。')
+            endpoints = windows_audio_endpoints()
+            validate_feed_capture(spec, endpoints)
+            status = feed_preflight(spec, endpoints)
+            if status.get('ready') is not True:
+                raise ValueError('虚拟麦克风未准备好，请刷新设备。' + str(status.get('status')))
+        device = choose_device(devices, config.input_key, 'input')
         validate_input_device(device, spec)
         extra = sd.WasapiSettings(auto_convert=True)
         settings = dict(device=device['index'], samplerate=48000, dtype='float32', extra_settings=extra)
@@ -182,6 +185,8 @@ class RealBackend:
         return soxr.ResampleStream(in_rate, out_rate, 1, dtype='float32', quality='HQ')
 
     def make_sink(self, spec, cancellation):
+        if spec.get('kind') in ('paired-wasapi','monitor-only'):
+            return WasapiOutput(self,spec,cancellation)
         from voice_studio.audio_sinks import create_audio_sink
         return create_audio_sink(spec, block_frames=OUTPUT_FRAMES, cancellation=cancellation,
                                  playback_reserve_frames=1920)
@@ -591,6 +596,10 @@ class LiveSession:
         self.callback_status = 0
         self.core = XvcStream(max_pending_hops=3)
         self.silence_guard = XvcSilenceGuard()
+        self.cleanup = None
+        if config.hum_filter != 'off':
+            from voice_studio.line_noise import VoiceCleanup
+            self.cleanup = VoiceCleanup(config.hum_filter)
         self.focus_hops = None
         self.requested_speaker_mode = None
         self.fifo = OutputFifo()
@@ -605,10 +614,10 @@ class LiveSession:
             'overlapped_model_hop', 'gated_hop', 'resampled_output', 'submitted_feed']}
         self.output_near_full_scale_samples = 0
         self.report = dict(schema='voxmod.experimental-xvc-live.v1', status='new', errors=[],
-            reference=str(REFERENCE), experimental=True, game_load_tested=False,
+            reference=self.config.reference_id or 'bundled', experimental=True, game_load_tested=False,
             subjective_naturalness_certified=False, end_to_end_latency_measured=False,
             delivery_verified=False, microphone_audio_saved=False, network_used=False,
-            preprocessing='48k mono/stereo average -> stateful SoXR HQ 16k; no source whole-file volume normalization, highpass, RVC gate or denoise; target uses official reference preprocessing',
+            hum_filter=config.hum_filter, preprocessing='48k mono -> optional line noise filter -> stateful SoXR HQ 16k',
             output_silence_protection='Post-model hop envelope only: peak below 1e-4 in current + real lookahead, excludes history; 120ms hold after activity, 20ms fades; startup closed; every model forward retained',
             offline_preprocessing_parity_claimed=False,
             warmup=dict(completed=False, completed_window_ms=[],
@@ -644,6 +653,9 @@ class LiveSession:
             raise RuntimeError('Capture device disconnected')
 
     def _check_feed(self, sink):
+        if isinstance(sink, WasapiOutput):
+            sink.check_error()
+            return
         warning = self.feed_continuity.observe(sink.snapshot(), self.clock())
         if warning is not None:
             self.emit('warning', stage='feed_continuity',
@@ -707,7 +719,11 @@ class LiveSession:
             stage = 'model_loading'
             self.emit('progress', message='Validating complete checkpoint and loading fixed-reference CUDA engine')
             with contextlib.redirect_stdout(sys.stderr):
-                engine = self.backend.load_engine(REFERENCE, self.config.device_index)
+                reference = REFERENCE
+                if self.config.reference_id:
+                    from voice_studio.personal_voices import load_reference
+                    reference = load_reference(self.config.reference_id)
+                engine = self.backend.load_engine(reference, self.config.device_index)
             self._check_capture()
             if self.config.speaker_focus:
                 stage = 'speaker_focus'
@@ -762,7 +778,7 @@ class LiveSession:
             started = last_health = self.clock()
             expected_capture_position = None
             self.emit('state', state='running', experimental=True, engine=engine.snapshot(),
-                      reference=str(REFERENCE), audio_streams=info, delivery_verified=False,
+                      reference=self.config.reference_id or 'bundled', audio_streams=info, delivery_verified=False,
                       warmup=self.report['warmup'], block_ms=120,
                       speaker_focus=self.focus_hops.focus.snapshot() if self.focus_hops else {'enabled': False},
                       device=engine.snapshot().get('device', f'cuda:{self.config.device_index}'))
@@ -795,6 +811,8 @@ class LiveSession:
                         raise ValueError('Nonfinite microphone input')
                     self.input_level = float(np.max(np.abs(mono)))
                     self.signal_peak_max['capture_mono'] = max(self.signal_peak_max['capture_mono'], self.input_level)
+                    if self.cleanup is not None:
+                        mono = self.cleanup.apply_input(mono)
                     converted_input = down.resample_chunk(mono, last=False)
                     self.input_frames += len(mono)
                     self._observe_resampler('input', down, len(converted_input))
@@ -953,9 +971,11 @@ def main(argv=None, *, backend=None, emit=emit_json, control_stream=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--probe', action='store_true', help='List device metadata only; never load a model or open a stream')
     parser.add_argument('--input-key', help='Explicit resolved physical WASAPI endpoint key')
-    parser.add_argument('--sink-json', type=Path, help='Path to a native Feed four-field JSON object')
+    parser.add_argument('--sink-json', type=Path, help='Path to a validated audio route descriptor')
     parser.add_argument('--device-index', type=int, default=0)
     parser.add_argument('--monitor-key', help='Optional explicit physical WASAPI output endpoint key')
+    parser.add_argument('--reference-id', help='Managed reference ID')
+    parser.add_argument('--hum-filter', default='off', choices=('auto','off','50','60'))
     parser.add_argument('--speaker-focus', action='store_true', help='Require an active local speaker profile')
     parser.add_argument('--seconds', type=float)
     parser.add_argument('--control-stdin', action='store_true', help='Cancel on stdin EOF or a stop line; disabled by default')
@@ -974,7 +994,7 @@ def main(argv=None, *, backend=None, emit=emit_json, control_stream=None):
             raise ValueError('Sink JSON exceeds the bounded descriptor size')
         spec = json.loads(args.sink_json.read_text(encoding='utf-8-sig'))
         config = LiveConfig(args.input_key, spec, args.device_index, args.seconds, args.monitor_key,
-                            args.speaker_focus).validate()
+                            args.speaker_focus, args.reference_id, args.hum_filter).validate()
         session = LiveSession(config, backend=backend, emit=emit)
         if args.control_stdin:
             threading.Thread(target=watch_control, args=(control_stream or sys.stdin, session.request_stop,

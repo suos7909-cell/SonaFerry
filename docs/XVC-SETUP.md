@@ -1,28 +1,40 @@
-# X-VC 自然女声实验设置
+# 添加自己的音色
 
-> 这是面向已有授权参考音频及兼容专用驱动的实验路径。公开版的 RVC 变声、实时耳返和方言录入均无需本步骤。仓库未分发旧版驱动和参考音频。
+打开「变声工作台 → 添加音色」。只有录音时选「参考录音」，已有训练好的模型时选「RVC 模型」。两条路径均支持不同性别和声线，分类只影响音色库的整理。请只使用你有权使用、且已经获得相关说话人许可的素材。
 
-面向 Windows / Python 3.12 / NVIDIA CUDA。先按 README 准备本项目的 `.venv`、CUDA 13 推理依赖和已核验的旧版专用虚拟麦线路（VoxMod Virtual Microphone）。下面的安装脚本只向独立环境安装 X-VC 兼容依赖，复用原环境的 Torch/TorchAudio，不降级原环境。
+## 方式一 · 一段录音作为目标声线
+
+![选择参考录音的本机导入窗口](import-voice.png)
+
+1. 准备一段单人说话录音。建议 **6 至 12 秒**，语速自然，没有配乐、混响、外放或旁人插话。可使用 WAV、MP3、FLAC、OGG，限 3 至 30 秒、64 MiB 以内，8 至 192 kHz、单声道或双声道。有效说话不足两秒、明显削波和无法解码的录音会被拒绝。
+2. 点击「选择录音」，填写音色名，可选女声、男声或未分类。确认授权后点「导入并选用」。程序在本机将参考录音整理为单声道 16 kHz WAV。导入成功即可保存在音色库中。
+3. 第一次使用时，在「安装说明」里打开安装器，或双击 **安装参考音色.bat**。需要 NVIDIA 显卡版，建议 RTX 4070 级或以上。安装前阅读[各组件许可](../THIRD_PARTY_NOTICES.md)。主模型约 5 GB，另有推理依赖，建议预留 15 GB。安装过程中无需提交录音。
+4. 安装完成后回到工作台「重新检测」，或重启声渡。选择实体麦克风和耳返耳机，点「开启耳返」说话。仅需本机测试时可以不装虚拟声卡。要发到游戏，请按[音频线路指南](WINDOWS.md#游戏语音与耳返)配置虚拟设备。
+
+参考录音提供目标音色，你说话的内容与节奏由麦克风实时输入。不会自动训练出新的 RVC 模型。实际相似度和韵律会随样本变化。X-VC 使用 120 ms 处理块，还要读取后续 120 ms 语音。显卡计算、音频缓冲和游戏网络会继续增加延迟。追求更快响应时建议选 RVC。
+
+## 方式二 · 导入已有 RVC 模型
+
+![选择 RVC 权重和配套检索索引](import-rvc.png)
+
+1. 选择「RVC 模型」，导入可信来源的标准 v1 或 v2 推理权重 `.pth`。支持 32 / 40 / 48 kHz，权重上限 256 MiB。请选择从 RVC 导出的推理模型。训练检查点、脚本、旧式非 ZIP 序列化和结构不兼容的模型会被拒绝。
+2. 可同时选择相同模型的 `added_*.index`。支持 FAISS FlatL2 与 IVF Flat 的标准格式，至少 8 条向量，最大 512 MiB。v1 使用 256 维，v2 使用 768 维。只有空索引或不匹配时，清除索引后单独导入权重。需补上索引时，可重新导入权重与索引组合。
+3. 填写名称并确认授权，点「导入并选用」。已配套索引的音色初始检索强度为 35%，可调整到 0% 关闭。无索引时不启用检索。对已导入的 RVC 音色，方向按钮保留该音色，只调整音调起点。按实际原声微调，戴耳机听效果。
+4. 停止变声后，选「极速」或「轻量」开始测试。若缺音次数持续增加，改用更稳的档位。
+
+## 管理与隐私
+
+Windows 发布版把副本存放在 `%LOCALAPPDATA%\SonaFerry\personal-voices`。选择文件只会导入本机，素材不上传到项目或模型下载站。音色库中的参考试听会播放所选录音，实时转换请用耳返。程序会检查文件尺寸、类型、模型结构和摘要，仍请仅使用可信来源的模型。
+
+点开个人音色详情，确认移除后会删除声渡保存的副本和备注，原文件保留。停止变声后再管理文件。删除软件目录时，当前 Windows 用户的个人数据仍保留。请自行保护这些文件，勿随问题反馈公开。
+
+## 组件校验与来源
 
 ```powershell
-git clone https://github.com/Jerrister/X-VC.git .experiments/X-VC
-git -C .experiments/X-VC checkout b11679abce9ab381263dafdf18c3478b9e8e8e70
-.venv/Scripts/python.exe scripts/prepare_xvc_env.py plan
-.venv/Scripts/python.exe scripts/prepare_xvc_env.py install
-.venv/Scripts/python.exe scripts/download_xvc_aux.py
-.venv/Scripts/python.exe scripts/download_xvc_ranges.py
-.venv/Scripts/python.exe scripts/prepare_xvc_env.py verify
-.venv/Scripts/python.exe run_sonaferry.py
+.\SonaFerry.cmd --reference
+.\SonaFerry.cmd --check --reference
 ```
 
-主检查点约 5 GB，分段下载和组装同时最多需要约 10 GB 临时磁盘空间。下载必须通过固定版本官方 SHA-256；完整校验与严格参数加载失败时，不打开麦克风。源代码与配置的小文件另按随项目的版本清单检查。网络中断可重新运行下载脚本继续；下载中不更改代理或安全设置。
+安装器按[来源清单](../data/xvc-provenance.json)准备 [X-VC 源码](https://github.com/Jerrister/X-VC/tree/b11679abce9ab381263dafdf18c3478b9e8e8e70)、[模型](https://huggingface.co/chenxie95/X-VC/tree/9e54747d8c4d1ef544b903e2300a4ba040dcc126)、[语音分词器](https://huggingface.co/zai-org/glm-4-voice-tokenizer)和 [ERes2Net](https://modelscope.cn/models/iic/speech_eres2net_sv_en_voxceleb_16k)。代码与模型落在当前程序目录的 `.experiments` 下，兼容依赖装入独立的 `xvc-env`，复用主环境的 PyTorch。校验失败请保留已下载文件并重试。若手动修改过上游源码，请先备份到其他位置。
 
-当前目标参考是本地已有的 `data/previews/rvc_1e06a35d8669464f72e4-preview4.wav`。这个原始音频不随公开仓库重新分发，需自行提供具有相应权利的参考；它缺失时会明确提示未准备。暂未提供任意参考上传界面。
-
-本地验证生成的参考副本与转换 WAV 也被版本控制忽略；公开的是实现、来源清单与不含麦克风音频的数值报告。
-
-工作台选择实体 WASAPI 麦克风与声域虚拟麦。点击“开始自然女声”后，在游戏中选择界面显示的接收麦克风。点击“开启耳返”会在指定实体耳机返听变声后的同一份信号；再次点击关闭耳返，不停止虚拟麦。首次需要校验、加载与预热，随后连续处理。耳返仍有模型前视、处理与设备缓冲带来的延迟。
-
-原音色库和参数保留在“音色库与调音”。切入新引擎前退出旧空闲推理进程以释放显存；不会改动旧音色文件。本地 RVC 音色库中的可用模型也支持运行中单独开启、关闭耳返，缺少试听样品不影响这项功能；更换耳返设备仍需先停止变声。旧签名或云端组件若不支持动态开关，界面会明确提示先停止后调整。
-
-X-VC 自身代码 MIT，但内嵌 GLM 参数是独立自定义许可；Built with glm-4。完整来源和随附协议见 [第三方说明](../THIRD_PARTY_NOTICES.md)。这些实验结果不能作为主观真人听感或实际游戏共同负载的验收。
+Built with glm-4. GLM 语音参数适用[独立许可](../data/third-party/GLM4-Voice-Parameters-LICENSE.txt)。

@@ -9,7 +9,7 @@ from .denoise import VoiceDenoiser
 from .gate import StreamingSoftGate
 from .noise_rack import InputNoiseRack
 from .voice_quality import StreamingLoudnessMatcher, ArticulationContour, content_encoder_gain, window_energies
-from .voice_quality import StreamingSpeechSupport, blend_speech_overlap
+from .voice_quality import StreamingSpeechSupport, blend_speech_overlap, VoiceCleanup
 from .acceleration_evidence import InferenceExecutionEvidence
 from .stream_recovery import NonFiniteRender
 from tools.host_staging import HostReadback
@@ -64,6 +64,7 @@ class RealtimeKernel:
                 speech_threshold=.3, soft_vad=True) if tail_protection else StreamingSoftGate())
         if not hasattr(self, 'noise_rack'):
             self.noise_rack = InputNoiseRack()
+        self.cleanup = VoiceCleanup(getattr(self.gui_config, 'hum_filter', 'auto'))
         self.noise_rack.configure(getattr(self.gui_config, 'noise_rack', None))
         self.reset_stream()
 
@@ -73,6 +74,7 @@ class RealtimeKernel:
         # Live recovery resets model/DSP history upstream of the transition.
         # Retain the downstream limiter's gain so the transition stays smooth.
         # Startup and stream reconfiguration still use the full default reset.
+        self.cleanup.reset()
         self.input_wav.fill(0)
         self.focus_mask = None
         if getattr(self, 'speaker_focus', None) is not None:
@@ -112,7 +114,7 @@ class RealtimeKernel:
     @torch.no_grad()
     def process(self, indata):
         process_started = time.perf_counter()
-        samples = np.mean(indata, axis=1, dtype=np.float32)
+        samples = self.cleanup.apply_input(np.mean(indata, axis=1, dtype=np.float32))
         enabled = (self.gui_config.I_noise_reduce, self.gui_config.O_noise_reduce)
         if enabled[0] != self.denoise_enabled[0]:
             self.input_denoiser.reset()
@@ -242,6 +244,8 @@ class RealtimeKernel:
         stage = time.perf_counter()
         if rack_enabled and self.function == 'vc':
             mono = self.noise_rack.guard_output(mono)
+        if self.function == 'vc':
+            mono = self.cleanup.apply_output(reference, mono)
         silence_guard_ms = (time.perf_counter()-stage)*1000
         output = np.repeat(mono[:,None], self.gui_config.channels, axis=1)
         self.denoise_ms = input_denoise_ms + output_denoise_ms + silence_guard_ms

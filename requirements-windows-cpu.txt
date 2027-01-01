@@ -1,0 +1,14 @@
+# Windows x64 / Python 3.12 / RVC on the CPU.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.13.0+cpu
+torchaudio==2.11.0+cpu
+
+# Keep inference dependencies in sync with the GPU package.
+numpy==2.5.5
+scipy==1.18.1
+sounddevice==0.5.6
+soundfile==0.14.0
+soxr==1.2.0
+librosa==1.0.1
+transformers==5.27.1
+faiss-cpu==1.16.1
